@@ -1,0 +1,4 @@
+[core]
+    remote = azblob
+['remote "azblob"']
+    url = azure://dvc-store/sms-mlops
