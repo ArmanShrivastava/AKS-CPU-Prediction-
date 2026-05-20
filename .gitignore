@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Secrets — NEVER COMMIT
+.env
+*.pem
+*.key
+*.pfx
+.dvc/config.local
+
+# DVC — cache stays local, not in git
+.dvc/cache/
+.dvc/tmp/
+
+# MLflow local runs
+mlruns/
+mlartifacts/
+
+# Terraform
+*.tfstate
+*.tfstate.backup
+.terraform/
+.terraform.lock.hcl
+tfplan
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+.pytest_cache/
+htmlcov/
+.coverage

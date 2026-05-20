@@ -1,0 +1,143 @@
+1 .Configuration of VM.
+--> az
+--> kubectl version --client
+--> helm version
+--> terraform version
+--> docker --version
+--> dvc version
+--> python -c "import mlflow, feast, lightgbm, evidently
+
+
+2. Created dedicated Kubernetes namespaces (`mlflow`, `airflow`, `kubeflow`, `monitoring`, `serving`, `mlops-pipelines`, etc.) to logically separate MLOps platform components for better isolation, security, and management. 
+
+3. Verified that AKS Workload Identity and OIDC issuer are enabled on `sms-aks-dev-cluster`, which allows Kubernetes pods to securely authenticate with Azure without secrets or service principals. 
+
+4. Checked available Azure Managed Identities and reused the existing identity `sms-aks-workload-id` instead of creating a new one. 
+
+5. Retrieved the Managed Identity details (`CLIENT_ID`, `PRINCIPAL_ID`, `TENANT_ID`) required for workload identity integration and Azure RBAC assignments. 
+
+6. Assigned Azure RBAC permissions to the managed identity:
+
+   * `Key Vault Secrets User` → access secrets from Azure Key Vault
+   * `Storage Blob Data Contributor` → access Blob Storage for MLflow/DVC/artifacts
+   * `Monitoring Reader` → access Azure Monitor metrics/logs 
+
+7. Created Kubernetes ServiceAccount `sms-aiop-sa` inside the `mlops-pipelines` namespace to represent workloads/pods running MLOps pipelines. 
+
+8. Annotated the ServiceAccount with the Azure Managed Identity client ID, linking Kubernetes workloads to the Azure identity. 
+
+9. Retrieved the AKS OIDC issuer URL, which Azure uses to trust tokens issued by the AKS cluster. 
+
+10. Created a Federated Identity Credential (`sms-aiop-federated-cred`) to establish trust between:
+
+   * AKS OIDC tokens
+   * Kubernetes ServiceAccount
+   * Azure Managed Identity 
+
+11. Verified the federated credential exists, confirming that AKS pods can now securely access Azure services using workload identity without storing secrets/passwords inside Kubernetes.
+
+12. Created a complete enterprise MLOps repository structure for:
+
+   * infrastructure
+   * pipelines
+   * feature engineering
+   * training
+   * serving
+   * monitoring
+   * CI/CD
+   * testing
+
+This organized the project into scalable production-ready layers.
+
+---
+
+13. Added `.gitkeep` files inside empty directories so Git can track the repository structure even before files are added.
+
+---
+
+14. Created a production-grade `.gitignore` file to prevent accidental commits of:
+
+   * secrets
+   * Terraform states
+   * Python virtual environments
+   * MLflow artifacts
+   * DVC cache
+   * notebooks
+   * test artifacts
+
+This protects the repo from sensitive data leakage and unnecessary files.
+
+---
+
+15. Created `.env.example` as a safe configuration template containing:
+
+   * Azure subscription info
+   * storage variables
+   * Service Bus variables
+   * MLflow configuration
+   * AKS configuration
+
+This acts as a reusable onboarding/configuration template for developers and CI/CD pipelines.
+
+---
+
+16. Created `.env` from `.env.example` to store actual runtime values and secrets locally for development/testing.
+
+This file is excluded from Git using `.gitignore`.
+
+---
+
+17. Prepared centralized configuration management for:
+
+   * Azure DevOps pipelines
+   * Airflow DAGs
+   * Kubeflow pipelines
+   * MLflow
+   * Feast
+   * BentoML
+   * Terraform
+   * AKS deployments
+
+---
+
+18. Established a GitOps-ready repository structure following enterprise MLOps architecture best practices.
+
+This now serves as the foundation for:
+
+* CI/CD automation
+* Infrastructure as Code
+* model training
+* deployment
+* monitoring
+* retraining workflows
+
+
+sms-aiop/
+├── infra/                    ← Terraform for all Azure resources
+│   ├── aks.tf
+│   ├── mlflow.tf             ← Helm release
+│   ├── airflow.tf            ← Helm release
+│   └── feast.tf              ← Helm release
+├── data/
+│   ├── dvc.yaml              ← Pipeline definition
+│   ├── params.yaml           ← All model hyperparameters
+│   └── great_expectations/   ← Data quality suites
+├── features/
+│   └── feature_store/        ← Feast feature repo
+│       ├── feature_views.py
+│       └── feature_services.py
+├── pipelines/
+│   ├── airflow_dags/         ← training + drift DAGs
+│   └── kubeflow/             ← KFP components + pipeline
+├── training/
+│   ├── models/               ← LightGBM, isolation forest
+│   └── evaluate.py           ← MLflow logging + gating
+├── serving/
+│   ├── kserve/               ← InferenceService manifests
+│   └── bentoml/              ← Batch inference service
+├── monitoring/
+│   ├── evidently_reports/    ← Drift report configs
+│   └── dashboards/           ← Grafana JSON exports
+└── .github/workflows/
+    ├── train_on_push.yml     ← CML + DVC
+    └── deploy_on_promote.yml ← KServe update

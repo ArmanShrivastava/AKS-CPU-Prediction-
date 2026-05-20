@@ -1,0 +1,45 @@
+ingest:
+  lookback_days: 30
+  interval_minutes: 5
+  resources:
+    aks_node: true
+    servicebus: true
+    vm_nonprod: true
+
+features:
+  lag_windows: [1, 3, 6, 12, 24, 48]     # in 5-min units
+  rolling_windows: [12, 36, 144, 288]     # 1hr, 3hr, 12hr, 24hr
+  target_horizon_aks: 3                   # 3 x 5min = 15min ahead
+  target_horizon_queue: 6                 # 6 x 5min = 30min ahead
+
+split:
+  val_days: 7
+  test_days: 7
+  # Always split chronologically for time-series
+
+model:
+  cpu_forecast:
+    n_estimators: 500
+    learning_rate: 0.05
+    max_depth: 6
+    num_leaves: 31
+    min_child_samples: 20
+    subsample: 0.8
+    colsample_bytree: 0.8
+    objective: regression
+    metric: mape
+  queue_forecast:
+    n_estimators: 300
+    learning_rate: 0.05
+    max_depth: 5
+    objective: regression
+    metric: mape
+
+gating:
+  mape_threshold: 0.15        # reject if MAPE > 15%
+  mae_threshold: 5.0          # reject if MAE > 5 CPU percentage points
+
+monitoring:
+  drift_threshold: 0.30       # retrain if >30% features drift
+  psi_threshold: 0.20
+  check_schedule: "0 3 * * *" # 3 AM UTC
