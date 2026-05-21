@@ -1,0 +1,86 @@
+# dvc.yaml defines the pipeline DAG.
+# Each stage has:
+#   cmd:    the command to run
+#   deps:   files/dirs this stage READS — if these change, DVC reruns this stage
+#   outs:   files/dirs this stage WRITES — DVC tracks these with MD5 hashes
+#   params: specific params.yaml keys this stage uses — changes trigger rerun
+#   metrics: output JSON files that DVC reads as metrics (shown in dvc metrics show)
+#
+# DVC figures out execution order from deps/outs:
+# - Stage B lists stage A's output as its dep → A runs before B automatically
+# - No need to manually define execution order
+#
+# When you run 'dvc repro':
+# DVC checks: has any dep or param changed since last run?
+# If no: skip the stage (use cached output)
+# If yes: rerun the stage and all downstream stages
+
+stages:
+
+  ingest:
+    cmd: python data/scripts/ingest_metrics.py
+    deps:
+      # The script itself — if you edit the script, DVC reruns this stage
+      - data/scripts/ingest_metrics.py
+    outs:
+      # DVC stores MD5 hash of these files in dvc.lock
+      # Running 'dvc push' uploads these to Azure Blob
+      - data/raw/aks_metrics.csv
+      - data/raw/servicebus_metrics.csv
+      - data/raw/vm_nonprod_metrics.csv
+      - data/raw/ingestion_summary.json
+    params:
+      # Only these specific params.yaml keys are tracked
+      # Changing model.n_estimators does NOT trigger re-ingestion
+      - ingest.lookback_days
+      - ingest.interval_minutes
+      - ingest.resources
+
+  validate:
+    cmd: python data/scripts/validate_data.py
+    deps:
+      - data/scripts/validate_data.py
+      # These are outs from the ingest stage — DVC auto-orders execution
+      - data/raw/aks_metrics.csv
+      - data/raw/servicebus_metrics.csv
+      - data/raw/vm_nonprod_metrics.csv
+    outs:
+      # validation_report.json is cached by DVC (uploaded to Blob)
+      - data/validation_report.json
+    metrics:
+      # cache: false means this file is NOT uploaded to Blob
+      # It's a small JSON that stays local and is shown in 'dvc metrics show'
+      # CML reads this file to generate the PR comment
+      - data/validation_metrics.json:
+          cache: false
+    params:
+      - ingest.lookback_days
+
+  featurize:
+    cmd: python data/scripts/featurize.py
+    deps:
+      - data/scripts/featurize.py
+      - data/raw/aks_metrics.csv
+      - data/raw/servicebus_metrics.csv
+    outs:
+      # Parquet file — DVC tracks this with MD5
+      # If raw CSVs change, DVC reruns featurize and everything downstream
+      - data/processed/features.parquet
+    params:
+      - features.lag_windows
+      - features.rolling_windows
+      - features.target_horizon_aks
+      - features.target_horizon_queue
+
+  split:
+    cmd: python data/scripts/split_dataset.py
+    deps:
+      - data/scripts/split_dataset.py
+      - data/processed/features.parquet
+    outs:
+      - data/processed/train.parquet
+      - data/processed/val.parquet
+      - data/processed/test.parquet
+    params:
+      - split.val_days
+      - split.test_days

@@ -1,0 +1,131 @@
+schema: '2.0'
+stages:
+  ingest:
+    cmd: python data/scripts/ingest_metrics.py
+    deps:
+    - path: data/scripts/ingest_metrics.py
+      hash: md5
+      md5: b945c53a4abdb65e7c79421855834373
+      size: 11395
+    params:
+      params.yaml:
+        ingest.interval_minutes: 5
+        ingest.lookback_days: 30
+        ingest.resources:
+          aks_node: true
+          servicebus: true
+          vm_nonprod: true
+          vm_jumpbox: false
+    outs:
+    - path: data/raw/aks_metrics.csv
+      hash: md5
+      md5: 5fe48a88bf8dde5669b594427af51cb3
+      size: 3989519
+    - path: data/raw/ingestion_summary.json
+      hash: md5
+      md5: 4d02bf90d63a093d28776ad576e7f4e7
+      size: 1356
+    - path: data/raw/servicebus_metrics.csv
+      hash: md5
+      md5: cdb5e5616341482f2418a3521b718bfe
+      size: 2911710
+    - path: data/raw/vm_nonprod_metrics.csv
+      hash: md5
+      md5: a921d4c66a05db583e98cdc90f0dd0ae
+      size: 4260406
+  validate:
+    cmd: python data/scripts/validate_data.py
+    deps:
+    - path: data/raw/aks_metrics.csv
+      hash: md5
+      md5: 5fe48a88bf8dde5669b594427af51cb3
+      size: 3989519
+    - path: data/raw/servicebus_metrics.csv
+      hash: md5
+      md5: cdb5e5616341482f2418a3521b718bfe
+      size: 2911710
+    - path: data/raw/vm_nonprod_metrics.csv
+      hash: md5
+      md5: a921d4c66a05db583e98cdc90f0dd0ae
+      size: 4260406
+    - path: data/scripts/validate_data.py
+      hash: md5
+      md5: 311d311d56a851c1b5b307c700e0d6ca
+      size: 3371
+    params:
+      params.yaml:
+        ingest.lookback_days: 30
+    outs:
+    - path: data/validation_metrics.json
+      hash: md5
+      md5: 5e7747f46b19994cefff6958e429b00a
+      size: 463
+    - path: data/validation_report.json
+      hash: md5
+      md5: 9b33a8926f032fe603862a19b5e6b9d0
+      size: 553
+  featurize:
+    cmd: python data/scripts/featurize.py
+    deps:
+    - path: data/raw/aks_metrics.csv
+      hash: md5
+      md5: 5fe48a88bf8dde5669b594427af51cb3
+      size: 3989519
+    - path: data/raw/servicebus_metrics.csv
+      hash: md5
+      md5: cdb5e5616341482f2418a3521b718bfe
+      size: 2911710
+    - path: data/scripts/featurize.py
+      hash: md5
+      md5: 0986d56f09e9168d4c70f073bb76d7fe
+      size: 6035
+    params:
+      params.yaml:
+        features.lag_windows:
+        - 1
+        - 3
+        - 6
+        - 12
+        - 24
+        - 48
+        - 96
+        features.rolling_windows:
+        - 12
+        - 36
+        - 144
+        - 288
+        features.target_horizon_aks: 3
+        features.target_horizon_queue: 6
+    outs:
+    - path: data/processed/features.parquet
+      hash: md5
+      md5: 9f4e6bfa73be69a1a47640f65191aa48
+      size: 2198079
+  split:
+    cmd: python data/scripts/split_dataset.py
+    deps:
+    - path: data/processed/features.parquet
+      hash: md5
+      md5: 9f4e6bfa73be69a1a47640f65191aa48
+      size: 2198079
+    - path: data/scripts/split_dataset.py
+      hash: md5
+      md5: fe905b6645424dc45ab2a9dceba48d37
+      size: 4267
+    params:
+      params.yaml:
+        split.test_days: 7
+        split.val_days: 7
+    outs:
+    - path: data/processed/test.parquet
+      hash: md5
+      md5: b0afa58b0a09a809c64051fa3065316b
+      size: 764091
+    - path: data/processed/train.parquet
+      hash: md5
+      md5: 39890b241fce957ef497f2eb2993276b
+      size: 1254082
+    - path: data/processed/val.parquet
+      hash: md5
+      md5: e476644bd4c03bbe7326d62d2b7ebdb1
+      size: 644858

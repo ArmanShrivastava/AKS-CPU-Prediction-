@@ -1,0 +1,73 @@
+# ── params.yaml — single source of truth for every configurable number ─────────
+
+# All model hyperparameters and pipeline configuration live here.
+# DVC stages declare which params they depend on.
+# MLflow logs this file as an artifact for full reproducibility.
+# To experiment: change values here, run dvc repro, compare results in MLflow.
+
+ingest:
+  lookback_days: 30          # how many days of history to pull from Azure Monitor
+  interval_minutes: 5        # metric granularity (5min is the finest for most Azure metrics)
+  resources:
+    aks_node: true
+    servicebus: true
+    vm_nonprod: true
+    vm_jumpbox: false        # set true if you want jumpbox metrics too
+
+features:
+  # Lag windows: how many 5-minute intervals back to look
+  # lag1 = 5min ago, lag3 = 15min ago, lag6 = 30min ago, lag12 = 1hr ago, lag24 = 2hr ago
+  lag_windows: [1, 3, 6, 12, 24, 48, 96]
+
+  # Rolling windows: how many 5-minute intervals for rolling stats
+  # roll12 = 1hr window, roll36 = 3hr, roll144 = 12hr, roll288 = 24hr
+  rolling_windows: [12, 36, 144, 288]
+
+  # Forecast horizons in 5-minute intervals
+  target_horizon_aks: 3      # 3 x 5min = predict 15min ahead
+  target_horizon_queue: 6    # 6 x 5min = predict 30min ahead
+
+split:
+  val_days: 7                # last 7 days before test set = validation
+  test_days: 7               # last 7 days = test set (held out completely)
+  # Note: NEVER shuffle time-series. Always split chronologically.
+
+model:
+  cpu_forecast:
+    n_estimators: 500         # number of trees. More = slower but potentially better.
+    learning_rate: 0.05       # step size. Smaller = needs more trees, often more accurate.
+    max_depth: 6              # tree depth. 6-8 is typical for tabular data.
+    num_leaves: 31            # LightGBM-specific: controls tree complexity
+    min_child_samples: 20     # min samples per leaf: prevents overfitting
+    subsample: 0.8            # use 80% of rows per tree: reduces variance
+    colsample_bytree: 0.8     # use 80% of columns per tree: reduces variance
+    reg_alpha: 0.1            # L1 regularization
+    reg_lambda: 0.1           # L2 regularization
+    objective: regression
+    metric: mape
+    verbose: -1               # suppress LightGBM output
+
+  queue_forecast:
+    n_estimators: 300
+    learning_rate: 0.05
+    max_depth: 5
+    num_leaves: 24
+    min_child_samples: 20
+    subsample: 0.8
+    colsample_bytree: 0.8
+    objective: regression
+    metric: mape
+    verbose: -1
+
+gating:
+  mape_threshold: 0.15       # reject model if Mean Absolute Percentage Error > 15%
+  mae_threshold: 5.0         # reject if Mean Absolute Error > 5 CPU percentage points
+
+monitoring:
+  drift_threshold: 0.30      # retrain if more than 30% of features show drift
+  psi_threshold: 0.20        # Population Stability Index threshold
+  check_schedule: "0 3 * * *"  # cron: 3:00 AM UTC every day
+
+serving:
+  canary_traffic_percent: 10   # 10% of traffic to new model during canary
+  canary_duration_hours: 24    # promote canary after 24hr with no alerts
