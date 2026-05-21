@@ -1,0 +1,816 @@
+trigger:
+  branches:
+    include:
+      - develop
+
+pr:
+  branches:
+    include:
+      - develop
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  pythonVersion: '3.11'
+
+stages:
+  - stage: DVC_Pipeline
+    displayName: "DVC Pipeline + Data Report"
+
+    jobs:
+      - job: pipeline
+        displayName: "Run DVC Pipeline"
+
+        steps:
+
+          # ── Step 1: Checkout Repository ───────────────────────────────
+          - checkout: self
+            persistCredentials: true
+            fetchDepth: 0
+
+          # ── Step 2: Setup Python ─────────────────────────────────────
+          - task: UsePythonVersion@0
+            displayName: "Use Python $(pythonVersion)"
+            inputs:
+              versionSpec: '$(pythonVersion)'
+
+          # ── Step 3: Install Dependencies ─────────────────────────────
+          - script: |
+              python -m pip install --upgrade pip
+              pip install -r requirements.txt
+              pip install cml dvc[azure]
+            displayName: "Install dependencies"
+
+          # ── Step 4: Azure Login ──────────────────────────────────────
+          - task: AzureCLI@2
+            displayName: "Azure Login"
+            inputs:
+              azureSubscription: ''
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az account show
+
+          # ── Step 5: Configure DVC Remote ────────────────────────────
+          - script: |
+              dvc remote modify --trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  pythonVersion: '3.11'
+
+stages:
+  - stage: DVC_Pipeline
+    displayName: "DVC Pipeline + Data Report"
+
+    jobs:
+      - job: pipeline
+        displayName: "Run DVC Pipeline"
+
+        steps:
+
+          # ── Step 1: Checkout Repository ───────────────────────────────
+          - checkout: self
+            persistCredentials: true
+            fetchDepth: 0
+
+          # ── Step 2: Setup Python ─────────────────────────────────────
+          - task: UsePythonVersion@0
+            displayName: "Use Python $(pythonVersion)"
+            inputs:
+              versionSpec: '$(pythonVersion)'
+
+          # ── Step 3: Install Dependencies ─────────────────────────────
+          - script: |
+              python -m pip install --upgrade pip
+              pip install -r requirements.txt
+              pip install cml dvc[azure]
+            displayName: "Install dependencies"
+
+          # ── Step 4: Azure Login ──────────────────────────────────────
+          - task: AzureCLI@2
+            displayName: "Azure Login"
+            inputs:
+              azureSubscription: 'YOUR-AZURE-SERVICE-CONNECTION'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az account show
+
+          # ── Step 5: Configure DVC Remote ────────────────────────────
+          - script: |
+              dvc remote modify --local azblob connection_string \
+              "$(AZURE_STORAGE_CONNECTION_STRING)"
+            displayName: "Configure DVC remote credentials"
+
+          # ── Step 6: Pull Existing DVC Data ──────────────────────────
+          - script: |
+              dvc pull --run-cache || true
+            displayName: "Pull data from DVC remote"
+
+          # ── Step 7: Run DVC Pipeline ────────────────────────────────
+          - script: |
+              dvc repro
+            displayName: "Run DVC pipeline"
+            env:
+              AZURE_SUBSCRIPTION_ID: $(AZURE_SUBSCRIPTION_ID)
+              AZURE_RESOURCE_GROUP: $(AZURE_RESOURCE_GROUP)
+              AKS_CLUSTER_NAME: $(AKS_CLUSTER_NAME)
+              AZURE_SERVICEBUS_NAMESPACE: $(AZURE_SERVICEBUS_NAMESPACE)
+
+          # ── Step 8: Push Updated Artifacts ──────────────────────────
+          - script: |
+              dvc push
+            displayName: "Push updated data to DVC remote"
+
+          # ── Step 9: Commit Updated dvc.lock ─────────────────────────
+          - script: |
+              git config user.email "azuredevops@local"
+              git config user.name "Azure DevOps Bot"
+
+              git add dvc.lock
+
+              git diff --staged --quiet || \
+              git commit -m "chore: update dvc.lock after pipeline run [skip ci]"
+
+              git push origin HEAD:$(Build.SourceBranchName) || true
+            displayName: "Commit dvc.lock if changed"
+
+          # ── Step 10: Generate Report ────────────────────────────────
+          - script: |
+              echo "# 📊 DVC Pipeline Report" > report.md
+              echo "" >> report.md
+              echo "**Commit:** $(Build.SourceVersion)" >> report.md
+              echo "**Branch:** $(Build.SourceBranchName)" >> report.md
+              echo "**Run time:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> report.md
+              echo "" >> report.md
+
+              echo "## ✅ Data Quality Validation" >> report.md
+              echo '```json' >> report.md
+              cat data/validation_metrics.json >> report.md
+              echo '```' >> report.md
+              echo "" >> report.md
+
+              echo "## 📈 Dataset Statistics" >> report.md
+
+              python3 << 'PYEOF' >> report.md
+              import pandas as pd
+
+              features = pd.read_parquet("data/processed/features.parquet")
+              train    = pd.read_parquet("data/processed/train.parquet")
+              val      = pd.read_parquet("data/processed/val.parquet")
+              test     = pd.read_parquet("data/processed/test.parquet")
+
+              print(f"| Dataset | Rows | Date Start | Date End |")
+              print(f"|---------|------|------------|----------|")
+
+              for name, df in [
+                  ("features", features),
+                  ("train", train),
+                  ("val", val),
+                  ("test", test)
+              ]:
+                  print(
+                      f"| {name} | {len(df):,} | "
+                      f"{df['timestamp'].min().date()} | "
+                      f"{df['timestamp'].max().date()} |"
+                  )
+
+              print("")
+              print(f"**Total features:** {features.shape[1]}")
+              print("")
+              print("### Target Variable Statistics")
+              print(f"| Target | Mean | Std | Min | Max |")
+              print(f"|--------|------|-----|-----|-----|")
+
+              for col in [c for c in features.columns if c.startswith("target_")]:
+                  s = features[col]
+                  print(
+                      f"| {col} | "
+                      f"{s.mean():.2f} | "
+                      f"{s.std():.2f} | "
+                      f"{s.min():.2f} | "
+                      f"{s.max():.2f} |"
+                  )
+              PYEOF
+
+              echo "" >> report.md
+              echo "---" >> report.md
+              echo "*Generated by DVC Pipeline*" >> report.md
+
+              cat report.md
+            displayName: "Generate report"
+
+          # ── Step 11: Publish Report Artifact ───────────────────────
+          - task: PublishBuildArtifacts@1
+            displayName: "Publish Report"
+            inputs:
+              pathToPublish: report.md
+              artifactName: dvc-reporttrigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  pythonVersion: '3.11'
+
+stages:
+  - stage: DVC_Pipeline
+    displayName: "DVC Pipeline + Data Report"
+
+    jobs:
+      - job: pipeline
+        displayName: "Run DVC Pipeline"
+
+        steps:
+
+          # ── Step 1: Checkout Repository ───────────────────────────────
+          - checkout: self
+            persistCredentials: true
+            fetchDepth: 0
+
+          # ── Step 2: Setup Python ─────────────────────────────────────
+          - task: UsePythonVersion@0
+            displayName: "Use Python $(pythonVersion)"
+            inputs:
+              versionSpec: '$(pythonVersion)'
+
+          # ── Step 3: Install Dependencies ─────────────────────────────
+          - script: |
+              python -m pip install --upgrade pip
+              pip install -r requirements.txt
+              pip install cml dvc[azure]
+            displayName: "Install dependencies"
+
+          # ── Step 4: Azure Login ──────────────────────────────────────
+          - task: AzureCLI@2
+            displayName: "Azure Login"
+            inputs:
+              azureSubscription: 'YOUR-AZURE-SERVICE-CONNECTION'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az account show
+
+          # ── Step 5: Configure DVC Remote ────────────────────────────
+          - script: |
+              dvc remote modify --local azblob connection_string \
+              "$(AZURE_STORAGE_CONNECTION_STRING)"
+            displayName: "Configure DVC remote credentials"
+
+          # ── Step 6: Pull Existing DVC Data ──────────────────────────
+          - script: |
+              dvc pull --run-cache || true
+            displayName: "Pull data from DVC remote"
+
+          # ── Step 7: Run DVC Pipeline ────────────────────────────────
+          - script: |
+              dvc repro
+            displayName: "Run DVC pipeline"
+            env:
+              AZURE_SUBSCRIPTION_ID: $(AZURE_SUBSCRIPTION_ID)
+              AZURE_RESOURCE_GROUP: $(AZURE_RESOURCE_GROUP)
+              AKS_CLUSTER_NAME: $(AKS_CLUSTER_NAME)
+              AZURE_SERVICEBUS_NAMESPACE: $(AZURE_SERVICEBUS_NAMESPACE)
+
+          # ── Step 8: Push Updated Artifacts ──────────────────────────
+          - script: |
+              dvc push
+            displayName: "Push updated data to DVC remote"
+
+          # ── Step 9: Commit Updated dvc.lock ─────────────────────────
+          - script: |
+              git config user.email "azuredevops@local"
+              git config user.name "Azure DevOps Bot"
+
+              git add dvc.lock
+
+              git diff --staged --quiet || \
+              git commit -m "chore: update dvc.lock after pipeline run [skip ci]"
+
+              git push origin HEAD:$(Build.SourceBranchName) || true
+            displayName: "Commit dvc.lock if changed"
+
+          # ── Step 10: Generate Report ────────────────────────────────
+          - script: |
+              echo "# 📊 DVC Pipeline Report" > report.md
+              echo "" >> report.md
+              echo "**Commit:** $(Build.SourceVersion)" >> report.md
+              echo "**Branch:** $(Build.SourceBranchName)" >> report.md
+              echo "**Run time:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> report.md
+              echo "" >> report.md
+
+              echo "## ✅ Data Quality Validation" >> report.md
+              echo '```json' >> report.md
+              cat data/validation_metrics.json >> report.md
+              echo '```' >> report.md
+              echo "" >> report.md
+
+              echo "## 📈 Dataset Statistics" >> report.md
+
+              python3 << 'PYEOF' >> report.md
+              import pandas as pd
+
+              features = pd.read_parquet("data/processed/features.parquet")
+              train    = pd.read_parquet("data/processed/train.parquet")
+              val      = pd.read_parquet("data/processed/val.parquet")
+              test     = pd.read_parquet("data/processed/test.parquet")
+
+              print(f"| Dataset | Rows | Date Start | Date End |")
+              print(f"|---------|------|------------|----------|")
+
+              for name, df in [
+                  ("features", features),
+                  ("train", train),
+                  ("val", val),
+                  ("test", test)
+              ]:
+                  print(
+                      f"| {name} | {len(df):,} | "
+                      f"{df['timestamp'].min().date()} | "
+                      f"{df['timestamp'].max().date()} |"
+                  )
+
+              print("")
+              print(f"**Total features:** {features.shape[1]}")
+              print("")
+              print("### Target Variable Statistics")
+              print(f"| Target | Mean | Std | Min | Max |")
+              print(f"|--------|------|-----|-----|-----|")
+
+              for col in [c for c in features.columns if c.startswith("target_")]:
+                  s = features[col]
+                  print(
+                      f"| {col} | "
+                      f"{s.mean():.2f} | "
+                      f"{s.std():.2f} | "
+                      f"{s.min():.2f} | "
+                      f"{s.max():.2f} |"
+                  )
+              PYEOF
+
+              echo "" >> report.md
+              echo "---" >> report.md
+              echo "*Generated by DVC Pipeline*" >> report.md
+
+              cat report.md
+            displayName: "Generate report"
+
+          # ── Step 11: Publish Report Artifact ───────────────────────
+          - task: PublishBuildArtifacts@1
+            displayName: "Publish Report"
+            inputs:
+              pathToPublish: report.md
+              artifactName: dvc-reporttrigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  pythonVersion: '3.11'
+
+stages:
+  - stage: DVC_Pipeline
+    displayName: "DVC Pipeline + Data Report"
+
+    jobs:
+      - job: pipeline
+        displayName: "Run DVC Pipeline"
+
+        steps:
+
+          # ── Step 1: Checkout Repository ───────────────────────────────
+          - checkout: self
+            persistCredentials: true
+            fetchDepth: 0
+
+          # ── Step 2: Setup Python ─────────────────────────────────────
+          - task: UsePythonVersion@0
+            displayName: "Use Python $(pythonVersion)"
+            inputs:
+              versionSpec: '$(pythonVersion)'
+
+          # ── Step 3: Install Dependencies ─────────────────────────────
+          - script: |
+              python -m pip install --upgrade pip
+              pip install -r requirements.txt
+              pip install cml dvc[azure]
+            displayName: "Install dependencies"
+
+          # ── Step 4: Azure Login ──────────────────────────────────────
+          - task: AzureCLI@2
+            displayName: "Azure Login"
+            inputs:
+              azureSubscription: 'YOUR-AZURE-SERVICE-CONNECTION'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az account show
+
+          # ── Step 5: Configure DVC Remote ────────────────────────────
+          - script: |
+              dvc remote modify --local azblob connection_string \
+              "$(AZURE_STORAGE_CONNECTION_STRING)"
+            displayName: "Configure DVC remote credentials"
+
+          # ── Step 6: Pull Existing DVC Data ──────────────────────────
+          - script: |
+              dvc pull --run-cache || true
+            displayName: "Pull data from DVC remote"
+
+          # ── Step 7: Run DVC Pipeline ────────────────────────────────
+          - script: |
+              dvc repro
+            displayName: "Run DVC pipeline"
+            env:
+              AZURE_SUBSCRIPTION_ID: $(AZURE_SUBSCRIPTION_ID)
+              AZURE_RESOURCE_GROUP: $(AZURE_RESOURCE_GROUP)
+              AKS_CLUSTER_NAME: $(AKS_CLUSTER_NAME)
+              AZURE_SERVICEBUS_NAMESPACE: $(AZURE_SERVICEBUS_NAMESPACE)
+
+          # ── Step 8: Push Updated Artifacts ──────────────────────────
+          - script: |
+              dvc push
+            displayName: "Push updated data to DVC remote"
+
+          # ── Step 9: Commit Updated dvc.lock ─────────────────────────
+          - script: |
+              git config user.email "azuredevops@local"
+              git config user.name "Azure DevOps Bot"
+
+              git add dvc.lock
+
+              git diff --staged --quiet || \
+              git commit -m "chore: update dvc.lock after pipeline run [skip ci]"
+
+              git push origin HEAD:$(Build.SourceBranchName) || true
+            displayName: "Commit dvc.lock if changed"
+
+          # ── Step 10: Generate Report ────────────────────────────────
+          - script: |
+              echo "# 📊 DVC Pipeline Report" > report.md
+              echo "" >> report.md
+              echo "**Commit:** $(Build.SourceVersion)" >> report.md
+              echo "**Branch:** $(Build.SourceBranchName)" >> report.md
+              echo "**Run time:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> report.md
+              echo "" >> report.md
+
+              echo "## ✅ Data Quality Validation" >> report.md
+              echo '```json' >> report.md
+              cat data/validation_metrics.json >> report.md
+              echo '```' >> report.md
+              echo "" >> report.md
+
+              echo "## 📈 Dataset Statistics" >> report.md
+
+              python3 << 'PYEOF' >> report.md
+              import pandas as pd
+
+              features = pd.read_parquet("data/processed/features.parquet")
+              train    = pd.read_parquet("data/processed/train.parquet")
+              val      = pd.read_parquet("data/processed/val.parquet")
+              test     = pd.read_parquet("data/processed/test.parquet")
+
+              print(f"| Dataset | Rows | Date Start | Date End |")
+              print(f"|---------|------|------------|----------|")
+
+              for name, df in [
+                  ("features", features),
+                  ("train", train),
+                  ("val", val),
+                  ("test", test)
+              ]:
+                  print(
+                      f"| {name} | {len(df):,} | "
+                      f"{df['timestamp'].min().date()} | "
+                      f"{df['timestamp'].max().date()} |"
+                  )
+
+              print("")
+              print(f"**Total features:** {features.shape[1]}")
+              print("")
+              print("### Target Variable Statistics")
+              print(f"| Target | Mean | Std | Min | Max |")
+              print(f"|--------|------|-----|-----|-----|")
+
+              for col in [c for c in features.columns if c.startswith("target_")]:
+                  s = features[col]
+                  print(
+                      f"| {col} | "
+                      f"{s.mean():.2f} | "
+                      f"{s.std():.2f} | "
+                      f"{s.min():.2f} | "
+                      f"{s.max():.2f} |"
+                  )
+              PYEOF
+
+              echo "" >> report.md
+              echo "---" >> report.md
+              echo "*Generated by DVC Pipeline*" >> report.md
+
+              cat report.md
+            displayName: "Generate report"
+
+          # ── Step 11: Publish Report Artifact ───────────────────────
+          - task: PublishBuildArtifacts@1
+            displayName: "Publish Report"
+            inputs:
+              pathToPublish: report.md
+              artifactName: dvc-reporttrigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  pythonVersion: '3.11'
+
+stages:
+  - stage: DVC_Pipeline
+    displayName: "DVC Pipeline + Data Report"
+
+    jobs:
+      - job: pipeline
+        displayName: "Run DVC Pipeline"
+
+        steps:
+
+          # ── Step 1: Checkout Repository ───────────────────────────────
+          - checkout: self
+            persistCredentials: true
+            fetchDepth: 0
+
+          # ── Step 2: Setup Python ─────────────────────────────────────
+          - task: UsePythonVersion@0
+            displayName: "Use Python $(pythonVersion)"
+            inputs:
+              versionSpec: '$(pythonVersion)'
+
+          # ── Step 3: Install Dependencies ─────────────────────────────
+          - script: |
+              python -m pip install --upgrade pip
+              pip install -r requirements.txt
+              pip install cml dvc[azure]
+            displayName: "Install dependencies"
+
+          # ── Step 4: Azure Login ──────────────────────────────────────
+          - task: AzureCLI@2
+            displayName: "Azure Login"
+            inputs:
+              azureSubscription: 'SMS-ARM-SVC'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az account show
+
+          # ── Step 5: Configure DVC Remote ────────────────────────────
+          - script: |
+              dvc remote modify --local azblob connection_string \
+              "$(AZURE_STORAGE_CONNECTION_STRING)"
+            displayName: "Configure DVC remote credentials"
+
+          # ── Step 6: Pull Existing DVC Data ──────────────────────────
+          - script: |
+              dvc pull --run-cache || true
+            displayName: "Pull data from DVC remote"
+
+          # ── Step 7: Run DVC Pipeline ────────────────────────────────
+          - script: |
+              dvc repro
+            displayName: "Run DVC pipeline"
+            env:
+              AZURE_SUBSCRIPTION_ID: $(AZURE_SUBSCRIPTION_ID)
+              AZURE_RESOURCE_GROUP: $(AZURE_RESOURCE_GROUP)
+              AKS_CLUSTER_NAME: $(AKS_CLUSTER_NAME)
+              AZURE_SERVICEBUS_NAMESPACE: $(AZURE_SERVICEBUS_NAMESPACE)
+
+          # ── Step 8: Push Updated Artifacts ──────────────────────────
+          - script: |
+              dvc push
+            displayName: "Push updated data to DVC remote"
+
+          # ── Step 9: Commit Updated dvc.lock ─────────────────────────
+          - script: |
+              git config user.email "azuredevops@local"
+              git config user.name "Azure DevOps Bot"
+
+              git add dvc.lock
+
+              git diff --staged --quiet || \
+              git commit -m "chore: update dvc.lock after pipeline run [skip ci]"
+
+              git push origin HEAD:$(Build.SourceBranchName) || true
+            displayName: "Commit dvc.lock if changed"
+
+          # ── Step 10: Generate Report ────────────────────────────────
+          - script: |
+              echo "#  DVC Pipeline Report" > report.md
+              echo "" >> report.md
+              echo "**Commit:** $(Build.SourceVersion)" >> report.md
+              echo "**Branch:** $(Build.SourceBranchName)" >> report.md
+              echo "**Run time:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> report.md
+              echo "" >> report.md
+
+              echo "## Data Quality Validation" >> report.md
+              echo '```json' >> report.md
+              cat data/validation_metrics.json >> report.md
+              echo '```' >> report.md
+              echo "" >> report.md
+
+              echo "## Dataset Statistics" >> report.md
+
+              python3 << 'PYEOF' >> report.md
+              import pandas as pd
+
+              features = pd.read_parquet("data/processed/features.parquet")
+              train    = pd.read_parquet("data/processed/train.parquet")
+              val      = pd.read_parquet("data/processed/val.parquet")
+              test     = pd.read_parquet("data/processed/test.parquet")
+
+              print(f"| Dataset | Rows | Date Start | Date End |")
+              print(f"|---------|------|------------|----------|")
+
+              for name, df in [
+                  ("features", features),
+                  ("train", train),
+                  ("val", val),
+                  ("test", test)
+              ]:
+                  print(
+                      f"| {name} | {len(df):,} | "
+                      f"{df['timestamp'].min().date()} | "
+                      f"{df['timestamp'].max().date()} |"
+                  )
+
+              print("")
+              print(f"**Total features:** {features.shape[1]}")
+              print("")
+              print("### Target Variable Statistics")
+              print(f"| Target | Mean | Std | Min | Max |")
+              print(f"|--------|------|-----|-----|-----|")
+
+              for col in [c for c in features.columns if c.startswith("target_")]:
+                  s = features[col]
+                  print(
+                      f"| {col} | "
+                      f"{s.mean():.2f} | "
+                      f"{s.std():.2f} | "
+                      f"{s.min():.2f} | "
+                      f"{s.max():.2f} |"
+                  )
+              PYEOF
+
+              echo "" >> report.md
+              echo "---" >> report.md
+              echo "*Generated by DVC Pipeline*" >> report.md
+
+              cat report.md
+            displayName: "Generate report"
+
+          # ── Step 11: Publish Report Artifact ───────────────────────
+          - task: PublishBuildArtifacts@1
+            displayName: "Publish Report"
+            inputs:
+              pathToPublish: report.md
+              artifactName: dvc-report azblob connection_string \
+              "$(AZURE_STORAGE_CONNECTION_STRING)"
+            displayName: "Configure DVC remote credentials"
+
+          # ── Step 6: Pull Existing DVC Data ──────────────────────────
+          - script: |
+              dvc pull --run-cache || true
+            displayName: "Pull data from DVC remote"
+
+          # ── Step 7: Run DVC Pipeline ────────────────────────────────
+          - script: |
+              dvc repro
+            displayName: "Run DVC pipeline"
+            env:
+              AZURE_SUBSCRIPTION_ID: $(AZURE_SUBSCRIPTION_ID)
+              AZURE_RESOURCE_GROUP: $(AZURE_RESOURCE_GROUP)
+              AKS_CLUSTER_NAME: $(AKS_CLUSTER_NAME)
+              AZURE_SERVICEBUS_NAMESPACE: $(AZURE_SERVICEBUS_NAMESPACE)
+
+          # ── Step 8: Push Updated Artifacts ──────────────────────────
+          - script: |
+              dvc push
+            displayName: "Push updated data to DVC remote"
+
+          # ── Step 9: Commit Updated dvc.lock ─────────────────────────
+          - script: |
+              git config user.email "azuredevops@local"
+              git config user.name "Azure DevOps Bot"
+
+              git add dvc.lock
+
+              git diff --staged --quiet || \
+              git commit -m "chore: update dvc.lock after pipeline run [skip ci]"
+
+              git push origin HEAD:$(Build.SourceBranchName) || true
+            displayName: "Commit dvc.lock if changed"
+
+          # ── Step 10: Generate Report ────────────────────────────────
+          - script: |
+              echo "# DVC Pipeline Report" > report.md
+              echo "" >> report.md
+              echo "**Commit:** $(Build.SourceVersion)" >> report.md
+              echo "**Branch:** $(Build.SourceBranchName)" >> report.md
+              echo "**Run time:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> report.md
+              echo "" >> report.md
+
+              echo "## Data Quality Validation" >> report.md
+              echo '```json' >> report.md
+              cat data/validation_metrics.json >> report.md
+              echo '```' >> report.md
+              echo "" >> report.md
+
+              echo "## Dataset Statistics" >> report.md
+
+              python3 << 'PYEOF' >> report.md
+              import pandas as pd
+
+              features = pd.read_parquet("data/processed/features.parquet")
+              train    = pd.read_parquet("data/processed/train.parquet")
+              val      = pd.read_parquet("data/processed/val.parquet")
+              test     = pd.read_parquet("data/processed/test.parquet")
+
+              print(f"| Dataset | Rows | Date Start | Date End |")
+              print(f"|---------|------|------------|----------|")
+
+              for name, df in [
+                  ("features", features),
+                  ("train", train),
+                  ("val", val),
+                  ("test", test)
+              ]:
+                  print(
+                      f"| {name} | {len(df):,} | "
+                      f"{df['timestamp'].min().date()} | "
+                      f"{df['timestamp'].max().date()} |"
+                  )
+
+              print("")
+              print(f"**Total features:** {features.shape[1]}")
+              print("")
+              print("### Target Variable Statistics")
+              print(f"| Target | Mean | Std | Min | Max |")
+              print(f"|--------|------|-----|-----|-----|")
+
+              for col in [c for c in features.columns if c.startswith("target_")]:
+                  s = features[col]
+                  print(
+                      f"| {col} | "
+                      f"{s.mean():.2f} | "
+                      f"{s.std():.2f} | "
+                      f"{s.min():.2f} | "
+                      f"{s.max():.2f} |"
+                  )
+              PYEOF
+
+              echo "" >> report.md
+              echo "---" >> report.md
+              echo "*Generated by DVC Pipeline*" >> report.md
+
+              cat report.md
+            displayName: "Generate report"
+
+          # ── Step 11: Publish Report Artifact ───────────────────────
+          - task: PublishBuildArtifacts@1
+            displayName: "Publish Report"
+            inputs:
+              pathToPublish: report.md
+              artifactName: dvc-report
