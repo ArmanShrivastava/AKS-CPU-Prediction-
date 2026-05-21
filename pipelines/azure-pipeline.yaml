@@ -44,9 +44,16 @@ stages:
             displayName: "Install dependencies"
 
           - script: |
-              ls -la requirements.txt
-              cat requirements.txt
-            displayName: "Debug: show requirements"
+              echo "=== Verifying Azure SDK installations ===" 
+              pip show azure-monitor-query azure-identity azure-storage-blob
+              python -c "from azure.monitor.query import MetricsQueryClient, MetricAggregationType; print('✓ MetricsQueryClient imported successfully')"
+              python -c "import azure; print('Azure version:', azure.__version__)"
+            displayName: "Verify Azure SDK imports"
+
+          - script: |
+              echo "=== Requirements.txt ===" 
+              head -50 requirements.txt | grep azure
+            displayName: "Verify requirements.txt has Azure packages"
 
           # ── Step 4: Azure Login ──────────────────────────────────────
           - task: AzureCLI@2

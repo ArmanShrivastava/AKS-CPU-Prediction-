@@ -55,7 +55,20 @@ from pathlib import Path
 import pandas as pd
 import yaml
 from azure.identity import DefaultAzureCredential
-from azure.monitor.query import MetricsQueryClient, MetricAggregationType
+
+# Try importing MetricsQueryClient with better error handling
+try:
+    from azure.monitor.query import MetricsQueryClient, MetricAggregationType
+except ImportError as e:
+    print(f"ERROR: Failed to import from azure.monitor.query")
+    print(f"Details: {e}")
+    print(f"\nTrying to diagnose...")
+    try:
+        import azure.monitor.query as aq
+        print(f"Available in azure.monitor.query: {dir(aq)}")
+    except Exception as e2:
+        print(f"Could not even import azure.monitor.query: {e2}")
+    raise
 
 # Configure logging — every ML script should log what it's doing
 # This output appears in Airflow task logs and kubectl logs
