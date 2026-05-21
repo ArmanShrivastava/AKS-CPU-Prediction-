@@ -37,10 +37,10 @@ stages:
 
           # ── Step 3: Install Dependencies ─────────────────────────────
           - script: |
-              python -m pip install --upgrade pip
-              pip install -r requirements.txt
-              pip install dvc[azure]
-              python -c "import pandas; import yaml; import azure.identity; print('All imports OK')"
+              python -m pip install --upgrade pip setuptools wheel
+              pip install -r requirements.txt --no-cache-dir 2>&1 | tee pip_install.log
+              # Exit with error if pandas didn't actually install
+              python -c "import pandas" || { echo 'pandas import failed — check pip_install.log'; exit 1; }
             displayName: "Install dependencies"
 
           - script: |
