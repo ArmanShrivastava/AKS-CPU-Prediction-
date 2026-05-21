@@ -1,236 +1,526 @@
-# ═════════════════════════════════════════════════════════════════════
-# SMS-AIOP — FINAL STABLE REQUIREMENTS
-# Python 3.11 Recommended
-# Compatible with:
-# - Airflow 3.2.1
-# - MLflow 3.12
-# - FastAPI
-# - BentoML
-# - Kubernetes
-# - Azure SDK
-# ═════════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════════════
+# SMS-AIOP — AKS Intelligent Operations Platform
+# Complete Python Requirements
+#
+# Python version : 3.11+ (3.12 compatible)
+# Install        : pip install --upgrade pip setuptools wheel
+#                  pip install -r requirements.txt
+# ══════════════════════════════════════════════════════════════════════════════
 
-# =========================================================
-# CORE DATA / ML
-# =========================================================
+
+# ── 1. CORE DATA & ML ─────────────────────────────────────────────────────────
+# Data manipulation and numerical computing
 pandas==2.3.3
-numpy==2.3.4
-scipy==1.16.2
-pyarrow==21.0.0
+numpy==2.4.6
+pyarrow==23.0.1
+scipy==1.17.1
 
-scikit-learn==1.7.2
+# Machine learning
 lightgbm==4.6.0
-joblib==1.5.2
+scikit-learn==1.8.0
+joblib==1.5.3
 threadpoolctl==3.6.0
 
-matplotlib==3.10.7
+# Visualisation
+matplotlib==3.10.9
 seaborn==0.13.2
-plotly==6.3.1
+plotly==5.24.1
+contourpy==1.3.3
+cycler==0.12.1
+fonttools==4.63.0
+kiwisolver==1.5.0
+pyparsing==3.3.2
+pillow==12.2.0
 
-# =========================================================
-# FASTAPI STACK
-# =========================================================
-fastapi==0.129.0
-starlette==0.48.0
 
-uvicorn==0.38.0
-uvicorn-worker==0.3.0
+# ── 2. DVC — DATA VERSION CONTROL ─────────────────────────────────────────────
+dvc==3.67.1
+dvc-azure==3.1.0
+dvc-data==3.18.3
+dvc-objects==5.2.0
+dvc-render==1.0.2
+dvc-studio-client==0.22.0
+dvc-task==0.40.2
+dvc-http==2.32.0
+scmrepo==3.6.2
+sqltrie==0.11.2
+dulwich==1.2.3
+flufl.lock==9.1.0
+diskcache==5.6.3
+grandalf==0.8
+funcy==2.0
+shortuuid==1.0.13
+flatten-dict==0.5.0
+iterative-telemetry==0.0.10
+voluptuous==0.16.0
+configobj==5.0.9
+dpath==2.2.0
+dictdiffer==0.9.0
+entrypoints==0.4
+gto==1.9.0
+hydra-core==1.3.2
+omegaconf==2.3.0
+antlr4-python3-runtime==4.9.3
+ruamel.yaml==0.19.1
+shtab==1.8.0
+semver==3.0.4
+tomlkit==0.15.0
+pathspec==1.1.1
+appdirs==1.4.4
+pygtrie==2.5.0
+pygit2==1.19.2
+gitpython==3.1.50
+gitdb==4.0.12
+smmap==5.0.3
 
-httptools==0.6.4
-uvloop==0.21.0
-websockets==15.0.1
-watchfiles==1.1.0
 
-python-multipart==0.0.20
-asgiref==3.9.2
-
-# =========================================================
-# MLFLOW
-# =========================================================
+# ── 3. MLFLOW — EXPERIMENT TRACKING & MODEL REGISTRY ─────────────────────────
 mlflow==3.12.0
 mlflow-skinny==3.12.0
-
-SQLAlchemy==2.0.43
-alembic==1.16.5
-psycopg2-binary==2.9.10
-
-Flask==3.1.2
-flask-cors==6.0.1
-gunicorn==23.0.0
-
-cloudpickle==3.1.1
+psycopg2-binary==2.9.12
+SQLAlchemy==2.0.49
+alembic==1.18.4
+greenlet==3.5.1
+Mako==1.3.12
+gunicorn==25.3.0
+Flask==3.1.3
+flask-cors==6.0.2
+Werkzeug==3.1.8
+itsdangerous==2.2.0
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+blinker==1.9.0
+cloudpickle==3.1.2
+databricks-sdk==0.110.0
 docker==7.1.0
+sqlparse==0.5.5
 
-# =========================================================
-# APACHE AIRFLOW
-# =========================================================
+
+# ── 4. FEAST — FEATURE STORE ──────────────────────────────────────────────────
+feast==0.63.0
+redis==7.4.0
+hiredis==3.3.1
+mmh3==5.2.1
+dask==2026.3.0
+locket==1.0.0
+partd==1.4.2
+toolz==1.1.0
+dill==0.3.9
+bigtree==1.4.1
+ast_serialize==0.5.0
+toml==0.10.2
+typeguard==4.5.2
+librt==0.11.0
+
+
+# ── 5. AZURE SDK ──────────────────────────────────────────────────────────────
+# Authentication
+azure-identity==1.25.3
+msal==1.36.0
+msal-extensions==1.3.1
+adal==1.2.7
+
+# Azure Monitor — pull AKS, VM, Service Bus metrics
+azure-monitor-query==2.0.0
+
+# Azure Blob — DVC remote, MLflow artifact store, Feast offline store
+azure-storage-blob==12.29.0
+adlfs==2026.5.0
+
+# Azure Key Vault — read secrets in pipelines
+azure-keyvault-secrets==4.11.0
+
+# Azure Service Bus — drift trigger messages, KEDA scaling
+azure-servicebus==7.14.3
+
+# Azure management
+azure-mgmt-monitor==7.0.0
+azure-mgmt-resource==25.0.0
+azure-mgmt-storage==25.0.0
+azure-mgmt-compute==38.0.0
+azure-mgmt-containerregistry==15.0.0
+azure-mgmt-core==1.6.0
+azure-core==1.41.0
+azure-common==1.1.28
+
+# Azure Storage extras (Airflow Azure provider needs these)
+azure-storage-file-datalake==12.24.0
+azure-storage-file-share==12.25.0
+azure-datalake-store==1.0.1
+
+# Azure services (pulled in by Airflow Azure provider)
+azure-cosmos==4.15.0
+azure-batch==15.1.0
+azure-kusto-data==6.0.4
+azure-synapse-artifacts==0.22.0
+azure-synapse-spark==0.7.0
+azure-mgmt-datafactory==9.3.0
+azure-mgmt-datalake-store==0.5.0
+azure-mgmt-cosmosdb==9.9.0
+azure-mgmt-containerinstance==10.1.0
+azure-nspkg==3.0.2
+azure-mgmt-nspkg==3.0.2
+azure-mgmt-datalake-nspkg==3.0.1
+msrest==0.7.1
+msrestazure==0.6.4.post1
+isodate==0.7.2
+
+# Microsoft Graph
+msgraph-core==1.4.0
+msgraphfs==0.4
+microsoft-kiota-abstractions==1.10.1
+microsoft-kiota-authentication-azure==1.10.1
+microsoft-kiota-http==1.10.1
+microsoft-kiota-serialization-json==1.10.1
+microsoft-kiota-serialization-text==1.10.1
+std-uritemplate==2.0.10
+
+
+# ── 6. APACHE AIRFLOW — PIPELINE ORCHESTRATION ───────────────────────────────
 apache-airflow==3.2.1
 apache-airflow-core==3.2.1
+apache-airflow-providers-cncf-kubernetes==10.17.0
+apache-airflow-providers-microsoft-azure==13.2.0
+apache-airflow-providers-common-sql==1.36.0
+apache-airflow-providers-common-io==1.7.2
+apache-airflow-providers-common-compat==1.14.3
+apache-airflow-providers-smtp==3.0.0
+apache-airflow-providers-standard==1.13.0
+apache-airflow-task-sdk==1.2.1
 
-apache-airflow-providers-cncf-kubernetes==10.7.0
-apache-airflow-providers-microsoft-azure==12.8.0
-apache-airflow-providers-common-sql==1.28.1
+# Airflow runtime
+celery==5.6.3
+kombu==5.6.2
+billiard==4.2.4
+amqp==5.3.1
+vine==5.1.0
+huey==2.6.0
+cron_descriptor==2.0.8
+croniter==6.2.2
+pendulum==3.2.0
+colorlog==6.10.1
+lazy-object-proxy==1.12.0
+lockfile==0.12.2
+methodtools==0.4.7
+natsort==8.4.0
+setproctitle==1.3.7
+python-daemon==3.1.2
+python-slugify==8.0.4
+text-unidecode==1.3
+babel==2.18.0
+email-validator==2.3.0
+rich-argparse==1.8.0
+termcolor==3.3.0
+structlog==25.5.0
+svcs==25.1.0
+greenback==1.3.0
+dnspython==2.8.0
+wirerope==1.0.0
+cadwyn==6.2.2
 
-celery==5.5.3
-redis==6.4.0
 
-# =========================================================
-# KUBERNETES
-# =========================================================
-kubernetes==33.1.0
-kubernetes_asyncio==33.3.0
+# ── 7. KUBEFLOW PIPELINES — ML TRAINING ORCHESTRATION ────────────────────────
+kfp==2.16.1
+kfp-pipeline-spec==2.16.1
+kfp-server-api==2.16.1
+docstring_parser==0.18.0
 
-websocket-client==1.8.0
+# Google deps pulled in by KFP
+google-api-core==2.30.3
+google-auth==2.53.0
+google-cloud-core==2.6.0
+google-cloud-storage==3.10.1
+google-crc32c==1.8.0
+google-resumable-media==2.9.0
+googleapis-common-protos==1.75.0
+proto-plus==1.28.0
+pyasn1==0.6.3
+pyasn1-modules==0.4.2
+cachetools==7.1.3
+
+
+# ── 8. KUBERNETES CLIENT ──────────────────────────────────────────────────────
+kubernetes==35.0.0
+kubernetes_asyncio==35.0.1
+websocket-client==1.9.0
+durationpy==0.10
 oauthlib==3.3.1
 requests-oauthlib==2.0.0
 
-# =========================================================
-# DVC
-# =========================================================
-dvc==3.63.0
-dvc-azure==3.1.0
 
-# =========================================================
-# BENTOML
-# =========================================================
-bentoml==1.4.20
+# ── 9. GREAT EXPECTATIONS — DATA VALIDATION ──────────────────────────────────
+great_expectations==1.17.2
+altair==6.1.0
+marshmallow==3.26.2
+mistune==3.2.1
+narwhals==2.21.2
 
-# =========================================================
-# EVIDENTLY
-# =========================================================
-evidently==0.7.14
 
-statsmodels==0.14.5
-nltk==3.9.1
+# ── 10. EVIDENTLY AI — ML MONITORING & DRIFT DETECTION ───────────────────────
+evidently==0.7.21
+statsmodels==0.14.6
+patsy==1.0.2
+nltk==3.9.4
+litestar==2.22.0
+litestar-htmx==0.5.0
+dynaconf==3.2.13
+deprecation==2.1.0
+polyfactory==3.3.0
+ujson==5.12.1
+uuid6==2025.0.1
+msgspec==0.21.1
+multipart==1.3.1
 
-# =========================================================
-# GREAT EXPECTATIONS
-# =========================================================
-great_expectations==1.6.3
 
-# =========================================================
-# KUBEFLOW PIPELINES
-# =========================================================
-kfp==2.14.3
-kfp-server-api==2.14.3
+# ── 11. BENTOML — BATCH INFERENCE SERVING ────────────────────────────────────
+bentoml==1.4.39
+simple-di==0.1.5
+schema==0.7.8
+nvidia-ml-py==13.595.45
+pip-requirements-parser==32.0.1
+tomli_w==1.2.0
+cattrs==23.1.2
+kantoku==0.18.3
+rich-toolkit==0.19.9
+python-json-logger==4.1.0
+a2wsgi==1.10.10
 
-# =========================================================
-# AZURE SDK
-# =========================================================
-azure-identity==1.24.0
-azure-core==1.35.0
 
-azure-storage-blob==12.26.0
-azure-keyvault-secrets==4.10.0
-azure-servicebus==7.13.0
+# ── 12. FASTAPI — PREDICTION REST API ────────────────────────────────────────
+fastapi==0.136.1
+fastapi-cli==0.0.24
+starlette==0.52.1
+uvicorn==0.47.0
+uvicorn-worker==0.3.0
+uvloop==0.22.1
+httptools==0.7.1
+watchfiles==1.2.0
+websockets==16.0
+python-multipart==0.0.29
+asgiref==3.11.1
 
-azure-monitor-query==1.4.1
 
-azure-mgmt-resource==24.0.0
-azure-mgmt-storage==23.0.1
-azure-mgmt-compute==34.1.0
-azure-mgmt-monitor==6.0.2
+# ── 13. OPENTELEMETRY — METRICS & TRACING ────────────────────────────────────
+prometheus_client==0.25.0
+opentelemetry-api==1.42.0
+opentelemetry-sdk==1.42.0
+opentelemetry-proto==1.42.0
+opentelemetry-semantic-conventions==0.63b0
+opentelemetry-exporter-otlp==1.42.0
+opentelemetry-exporter-otlp-proto-common==1.42.0
+opentelemetry-exporter-otlp-proto-grpc==1.42.0
+opentelemetry-exporter-otlp-proto-http==1.42.0
+opentelemetry-instrumentation==0.63b0
+opentelemetry-instrumentation-fastapi==0.63b0
+opentelemetry-instrumentation-asgi==0.63b0
+opentelemetry-instrumentation-aiohttp-client==0.63b0
+opentelemetry-util-http==0.63b0
 
-# =========================================================
-# OPENTELEMETRY
-# =========================================================
-opentelemetry-api==1.37.0
-opentelemetry-sdk==1.37.0
-opentelemetry-exporter-otlp==1.37.0
 
-prometheus_client==0.23.1
-
-# =========================================================
-# HTTP / NETWORKING
-# =========================================================
-requests==2.32.5
+# ── 14. HTTP & ASYNC NETWORKING ───────────────────────────────────────────────
+requests==2.34.2
 requests-toolbelt==1.0.0
-
 httpx==0.28.1
+httpx-ws==0.9.0
 httpcore==1.0.9
-
-aiohttp==3.12.15
-aiofiles==24.1.0
-
-anyio==4.10.0
+aiohttp==3.13.5
+aiohttp-retry==2.9.1
+aiohttp-asgi-connector==1.1.2
+aiofiles==25.1.0
+aiosmtplib==5.1.0
+aiosqlite==0.21.0
+aiosignal==1.4.0
+aiohappyeyeballs==2.6.2
+asyncssh==2.23.0
+anyio==4.13.0
 sniffio==1.3.1
+frozenlist==1.8.0
+multidict==6.7.1
+yarl==1.24.2
+propcache==0.5.2
+certifi==2026.5.20
+idna==3.15
+urllib3==2.7.0
+charset-normalizer==3.4.7
+h11==0.16.0
+h2==4.3.0
+hpack==4.1.0
+hyperframe==6.1.0
+wsproto==1.3.2
+outcome==1.3.0.post0
 
-urllib3==2.5.0
-certifi==2025.8.3
-charset-normalizer==3.4.3
-idna==3.10
 
-# =========================================================
-# PYDANTIC
-# =========================================================
-pydantic==2.11.7
-pydantic-core==2.33.2
-pydantic-settings==2.10.1
+# ── 15. GRPC ─────────────────────────────────────────────────────────────────
+grpcio==1.80.0
+protobuf==6.33.6
 
+
+# ── 16. SERIALISATION & DATA FORMATS ─────────────────────────────────────────
+PyYAML==6.0.3
+orjson==3.11.9
+ijson==3.4.0.post0
+tabulate==0.10.0
+prettytable==3.17.0
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+referencing==0.37.0
+rpds-py==0.30.0
+jsonpointer==3.1.1
+
+
+# ── 17. SECURITY & CRYPTOGRAPHY ───────────────────────────────────────────────
+cryptography==46.0.7
+cffi==2.0.0
+pycparser==3.0
+PyJWT==2.12.1
+Authlib==1.7.2
+joserfc==1.6.5
+
+
+# ── 18. PYDANTIC ──────────────────────────────────────────────────────────────
+pydantic==2.13.4
+pydantic-core==2.46.4
+pydantic-settings==2.14.1
+pydantic-extra-types==2.11.1
+annotated-types==0.7.0
+annotated-doc==0.0.4
 typing_extensions==4.15.0
+typing-inspect==0.9.0
+typing-inspection==0.4.2
 
-# =========================================================
-# SECURITY
-# =========================================================
-cryptography==45.0.7
-PyJWT==2.10.1
 
-# =========================================================
-# SERIALIZATION
-# =========================================================
-PyYAML==6.0.2
-orjson==3.11.3
+# ── 19. CLI & TERMINAL UTILITIES ──────────────────────────────────────────────
+click==8.4.0
+click-didyoumean==0.3.1
+click-plugins==1.1.1.2
+click-repl==0.3.0
+click-option-group==0.5.7
+rich==15.0.0
+rich-click==1.9.7
+typer==0.25.1
+shellingham==1.5.4
+colorama==0.4.6
+prompt_toolkit==3.0.52
+wcwidth==0.7.0
+tqdm==4.67.3
+pygments==2.20.0
+Deprecated==1.3.1
+wrapt==2.2.0
 
-jsonschema==4.25.1
 
-# =========================================================
-# CLI / UTILITIES
-# =========================================================
-click==8.3.0
-rich==14.1.0
-typer==0.17.4
-
-tqdm==4.67.1
-
-python-dotenv==1.1.1
-
-# =========================================================
-# TESTING / QUALITY
-# =========================================================
-pytest==8.4.2
-pytest-cov==6.2.1
-
-black==25.1.0
+# ── 20. TESTING & CODE QUALITY ───────────────────────────────────────────────
+pytest==9.0.3
+pytest-cov==7.1.0
+pytest-mock==3.15.1
+coverage==7.14.0
 flake8==7.3.0
-isort==6.0.1
+pycodestyle==2.14.0
+pyflakes==3.4.0
+mccabe==0.7.0
+black==26.5.1
+isort==8.0.1
+mypy==2.1.0
+mypy_extensions==1.1.0
+pre_commit==4.6.0
+nodeenv==1.10.0
+cfgv==3.5.0
+identify==2.6.19
+virtualenv==21.3.3
+distlib==0.4.0
+iniconfig==2.3.0
+pluggy==1.6.0
 
-# =========================================================
-# GENERAL
-# =========================================================
-packaging==25.0
-setuptools==80.9.0
-wheel==0.45.1
 
-python-dateutil==2.9.0.post0
-pytz==2025.2
+# ── 21. JUPYTER — LOCAL EDA ONLY (not used in production pods) ───────────────
+jupyter==1.1.1
+jupyterlab==4.5.7
+notebook==7.5.6
+ipykernel==7.2.0
+ipython==9.13.0
+ipywidgets==8.1.8
+widgetsnbextension==3.0.16
+nbformat==5.10.4
+nbclient==0.10.4
+nbconvert==7.17.1
+jupyter_client==8.8.0
+jupyter_core==5.9.1
+jupyter_server==2.18.2
+jupyter_server_terminals==0.5.4
+jupyter-lsp==2.3.1
+jupyter-console==6.6.3
+jupyter-events==0.12.1
+jupyterlab_server==2.28.0
+jupyterlab_widgets==3.0.16
+jupyterlab_pygments==0.3.0
+notebook_shim==0.2.4
+traitlets==5.15.0
+comm==0.2.3
+debugpy==1.8.20
+matplotlib-inline==0.2.2
+nest-asyncio==1.6.0
+executing==2.2.1
+pure_eval==0.2.3
+stack-data==0.6.3
+asttokens==3.0.1
+jedi==0.20.0
+parso==0.8.7
+pexpect==4.9.0
+ptyprocess==0.7.0
+tornado==6.5.5
+pyzmq==27.1.0
+Send2Trash==2.1.0
+terminado==0.18.1
+tinycss2==1.4.0
+bleach==6.3.0
+webencodings==0.5.1
+beautifulsoup4==4.14.3
+soupsieve==2.8.3
+pandocfilters==1.5.1
+defusedxml==0.7.1
+fastjsonschema==2.21.2
+json5==0.14.0
+async-lru==2.3.0
+arrow==1.4.0
+fqdn==1.5.1
+isoduration==20.11.0
+uri-template==1.3.0
+rfc3339-validator==0.1.4
+rfc3986-validator==0.1.1
+rfc3987-syntax==1.1.0
+webcolors==25.10.0
+argon2-cffi==25.1.0
+argon2-cffi-bindings==25.1.0
+linkify-it-py==2.1.0
+uc-micro-py==2.0.0
+lark==1.3.1
+ipython_pygments_lexers==1.1.1
 
-filelock==3.19.1
-platformdirs==4.4.0
 
-tenacity==9.1.2
-fsspec==2025.9.0
-
-attrs==25.3.0
+# ── 22. GENERAL UTILITIES ─────────────────────────────────────────────────────
+python-dotenv==1.2.2
+psutil==7.2.2
+filelock==3.29.0
+platformdirs==4.9.6
+importlib_metadata==9.0.0
+zipp==4.1.0
+packaging==26.2
+setuptools==82.0.1
+wheel==0.47.0
 six==1.17.0
-
-# =========================================================
-# REMOVED INTENTIONALLY
-# =========================================================
-# feast
-# feast requires old uvicorn versions
-# incompatible with airflow 3.2.1
-#
-# install feast separately in another service/container
-#
-# removed futuristic/nonexistent versions
-# removed conflicting transitive dependencies
+python-dateutil==2.9.0.post0
+pytz==2026.2
+tzdata==2026.2
+tzlocal==5.3.1
+networkx==3.6.1
+more-itertools==11.0.2
+regex==2026.5.9
+pydot==4.0.1
+tenacity==8.5.0
+fsspec==2026.4.0
+universal_pathlib==0.3.10
+pathlib_abc==0.5.2
+libcst==1.8.6
+attrs==26.1.0
+watchdog==6.0.0
+skops==0.14.0
+zc.lockfile==4.0
