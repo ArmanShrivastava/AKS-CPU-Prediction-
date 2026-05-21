@@ -40,7 +40,13 @@ stages:
               python -m pip install --upgrade pip
               pip install -r requirements.txt
               pip install dvc[azure]
+              python -c "import pandas; import yaml; import azure.identity; print('All imports OK')"
             displayName: "Install dependencies"
+
+          - script: |
+              ls -la requirements.txt
+              cat requirements.txt
+            displayName: "Debug: show requirements"
 
           # ── Step 4: Azure Login ──────────────────────────────────────
           - task: AzureCLI@2
