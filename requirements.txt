@@ -11,9 +11,10 @@
 # ── 1. CORE DATA & ML ─────────────────────────────────────────────────────────
 # Data manipulation and numerical computing
 pandas
-numpy==2.4.6
+numpy==2.3.4
+scipy==1.16.2
 pyarrow==23.0.1
-scipy==1.17.1
+
 
 # Machine learning
 lightgbm==4.6.0
@@ -290,7 +291,7 @@ a2wsgi==1.10.10
 fastapi==0.136.1
 fastapi-cli==0.0.24
 starlette==0.52.1
-uvicorn==0.47.0
+uvicorn==0.34.0
 uvicorn-worker==0.3.0
 uvloop==0.22.1
 httptools==0.7.1
@@ -503,7 +504,7 @@ filelock==3.29.0
 platformdirs==4.9.6
 importlib_metadata==9.0.0
 zipp==4.1.0
-packaging==26.2
+packaging==25.0
 setuptools==82.0.1
 wheel==0.47.0
 six==1.17.0
