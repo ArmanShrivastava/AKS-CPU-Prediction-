@@ -37,18 +37,30 @@ stages:
 
           # ── Step 3: Install Dependencies ─────────────────────────────
           - script: |
+              echo "=== Python and pip versions ===" 
+              python --version
+              pip --version
+              echo ""
+              echo "=== Requirements file ===" 
+              wc -l requirements.txt
+              grep -c "^[^#]" requirements.txt || echo "0 packages"
+              echo ""
+              echo "=== Installing dependencies ===" 
               python -m pip install --upgrade pip setuptools wheel
-              pip install -r requirements.txt --no-cache-dir 2>&1 | tee pip_install.log
-              # Exit with error if pandas didn't actually install
-              python -c "import pandas" || { echo 'pandas import failed — check pip_install.log'; exit 1; }
+              pip install -r requirements.txt --no-cache-dir --verbose 2>&1 | tee pip_install.log
             displayName: "Install dependencies"
 
           - script: |
-              echo "=== Verifying Azure SDK installations ===" 
-              pip show azure-monitor-query azure-identity azure-storage-blob
-              python -c "from azure.monitor.query import MetricsQueryClient, MetricAggregationType; print('✓ MetricsQueryClient imported successfully')"
-              python -c "import azure; print('Azure version:', azure.__version__)"
-            displayName: "Verify Azure SDK imports"
+              echo "=== Explicitly installing azure-monitor-query (workaround) ===" 
+              pip install azure-monitor-query==2.0.0 --force-reinstall 2>&1 | tail -10
+            displayName: "Ensure azure-monitor-query is installed"
+
+          - script: |
+              echo "=== Post-install verification ===" 
+              python -c "import pandas; print('✓ pandas OK')" || exit 1
+              pip show azure-monitor-query || { echo "❌ azure-monitor-query NOT installed"; exit 1; }
+              python -c "from azure.monitor.query import MetricsQueryClient; print('✓ MetricsQueryClient import OK')" || exit 1
+            displayName: "Verify critical packages installed"
 
           - script: |
               echo "=== Requirements.txt ===" 
