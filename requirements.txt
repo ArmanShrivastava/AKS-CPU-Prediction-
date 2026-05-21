@@ -10,7 +10,7 @@
 
 # ── 1. CORE DATA & ML ─────────────────────────────────────────────────────────
 # Data manipulation and numerical computing
-pandas==2.3.3
+pandas
 numpy==2.4.6
 pyarrow==23.0.1
 scipy==1.17.1
