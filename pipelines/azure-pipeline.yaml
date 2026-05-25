@@ -57,19 +57,30 @@ stages:
 
           # ── Step 4: Azure Login ──────────────────────────────────────
           - task: AzureCLI@2
-            displayName: "Azure Login"
+            displayName: "Azure Login + Set SP env vars"
             inputs:
               azureSubscription: 'SMS-ARM-SVC'
               scriptType: bash
               scriptLocation: inlineScript
+              addSpnToEnvironment: true          # <-- this is the key addition
               inlineScript: |
                 az account show
-
+                # Export SP credentials so subsequent steps can use them
+                echo "##vso[task.setvariable variable=AZURE_CLIENT_ID]$servicePrincipalId"
+                echo "##vso[task.setvariable variable=AZURE_CLIENT_SECRET;issecret=true]$servicePrincipalKey"
+                echo "##vso[task.setvariable variable=AZURE_TENANT_ID]$tenantId"
+          
           # ── Step 5: Configure DVC Remote ────────────────────────────
           - script: |
+              if [ -z "$AZURE_STORAGE_CONNECTION_STRING" ]; then
+                echo "##[error]AZURE_STORAGE_CONNECTION_STRING is not set"
+                exit 1
+              fi
               dvc remote modify --local azblob connection_string \
-              "$(AZURE_STORAGE_CONNECTION_STRING)"
+                "$AZURE_STORAGE_CONNECTION_STRING"
             displayName: "Configure DVC remote credentials"
+            env:
+              AZURE_STORAGE_CONNECTION_STRING: $(AZURE_STORAGE_CONNECTION_STRING)
 
           # ── Step 6: Pull Existing DVC Data ──────────────────────────
           - script: |
@@ -81,6 +92,9 @@ stages:
               dvc repro
             displayName: "Run DVC pipeline"
             env:
+              AZURE_CLIENT_ID: $(AZURE_CLIENT_ID)
+              AZURE_CLIENT_SECRET: $(AZURE_CLIENT_SECRET)
+              AZURE_TENANT_ID: $(AZURE_TENANT_ID)
               AZURE_SUBSCRIPTION_ID: $(AZURE_SUBSCRIPTION_ID)
               AZURE_RESOURCE_GROUP: $(AZURE_RESOURCE_GROUP)
               AKS_CLUSTER_NAME: $(AKS_CLUSTER_NAME)
