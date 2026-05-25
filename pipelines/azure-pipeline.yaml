@@ -72,15 +72,9 @@ stages:
           
           # ── Step 5: Configure DVC Remote ────────────────────────────
           - script: |
-              if [ -z "$AZURE_STORAGE_CONNECTION_STRING" ]; then
-                echo "##[error]AZURE_STORAGE_CONNECTION_STRING is not set"
-                exit 1
-              fi
-              dvc remote modify --local azblob connection_string \
-                "$AZURE_STORAGE_CONNECTION_STRING"
+                 dvc remote modify --local azblob connection_string \
+                 "DefaultEndpointsProtocol=https;AccountName=machinelearningartifacts;AccountKey=REDACTED;EndpointSuffix=core.windows.net"
             displayName: "Configure DVC remote credentials"
-            env:
-              AZURE_STORAGE_CONNECTION_STRING: $(AZURE_STORAGE_CONNECTION_STRING)
 
           # ── Step 6: Pull Existing DVC Data ──────────────────────────
           - script: |
