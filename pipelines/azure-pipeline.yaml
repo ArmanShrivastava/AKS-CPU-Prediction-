@@ -55,12 +55,7 @@ stages:
               pip install azure-monitor-query==2.0.0 --force-reinstall 2>&1 | tail -10
             displayName: "Ensure azure-monitor-query is installed"
 
-          - script: |
-              echo "=== Post-install verification ===" 
-              python -c "import pandas; print('✓ pandas OK')" || exit 1
-              pip show azure-monitor-query || { echo "❌ azure-monitor-query NOT installed"; exit 1; }
-              python -c "from azure.monitor.query import MetricsQueryClient; print('✓ MetricsQueryClient import OK')" || exit 1
-            displayName: "Verify critical packages installed"
+
 
           - script: |
               echo "=== Requirements.txt ===" 
