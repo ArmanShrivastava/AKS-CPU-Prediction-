@@ -51,13 +51,6 @@ stages:
             displayName: "Install dependencies"
 
           - script: |
-              echo "=== Explicitly installing azure-monitor-query (workaround) ===" 
-              pip install azure-monitor-query==2.0.0 --force-reinstall 2>&1 | tail -10
-            displayName: "Ensure azure-monitor-query is installed"
-
-
-
-          - script: |
               echo "=== Requirements.txt ===" 
               head -50 requirements.txt | grep azure
             displayName: "Verify requirements.txt has Azure packages"
