@@ -1,20 +1,22 @@
 """
 generate_report.py — DVC Pipeline HTML Report Generator
 Run after dvc repro to produce report.html
-Usage: python generate_report.py \
+Usage: python data/scripts/generate_report.py \
          --commit abc1234 \
          --branch develop \
-         --run-time "2026-05-25 07:02:00 UTC"
+         --run-time "2026-05-25 07:02:00 UTC" \
+         --output report.html
 """
 
 import argparse
 import json
-import sys
 from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
 
 def load_json(path):
     try:
@@ -26,8 +28,15 @@ def load_json(path):
 def load_parquet(path):
     try:
         return pd.read_parquet(path)
-    except Exception as e:
-        return None, str(e)
+    except Exception:
+        return None
+
+
+def fmt_rows(val):
+    try:
+        return f"{int(val):,}"
+    except (TypeError, ValueError):
+        return str(val)
 
 
 def status_badge(ok, label_ok="passed", label_fail="failed"):
@@ -36,13 +45,91 @@ def status_badge(ok, label_ok="passed", label_fail="failed"):
     return f'<span class="badge badge-fail"><i class="ti ti-circle-x"></i> {label_fail}</span>'
 
 
+# ── Section builders ──────────────────────────────────────────────────────────
+
+def build_validation_cards(metrics):
+    if "error" in metrics:
+        return f'<p class="muted">Could not load validation_metrics.json: {metrics["error"]}</p>'
+
+    checks_run = metrics.get("checks_run", "—")
+    checks_failed = metrics.get("checks_failed", 0)
+
+    # Unwrap nested datasets dict
+    datasets = metrics.get("datasets", {})
+    if not datasets:
+        return '<p class="muted">No datasets found in validation_metrics.json</p>'
+
+    cards = ""
+    for source, info in datasets.items():
+        if not isinstance(info, dict):
+            continue
+
+        rows_val  = info.get("rows", "—")
+        errors    = info.get("errors", [])
+        columns   = info.get("columns", [])
+        has_errors = len(errors) > 0
+
+        col_tags = "".join(f'<span class="tag">{c}</span>' for c in columns)
+        error_html = "".join(
+            f'<div class="err-item"><i class="ti ti-alert-triangle"></i> {e}</div>'
+            for e in errors
+        )
+
+        cards += f"""
+        <div class="val-card">
+          <div class="val-card-header">
+            <span class="val-source">{source}</span>
+            {status_badge(not has_errors, "clean", "errors found")}
+          </div>
+          <div class="val-stats">
+            <div class="stat">
+              <div class="stat-val">{fmt_rows(rows_val)}</div>
+              <div class="stat-label">rows</div>
+            </div>
+            <div class="stat">
+              <div class="stat-val">{len(columns)}</div>
+              <div class="stat-label">columns</div>
+            </div>
+            <div class="stat">
+              <div class="stat-val">{len(errors)}</div>
+              <div class="stat-label">errors</div>
+            </div>
+          </div>
+          <div class="tag-group">{col_tags}</div>
+          {error_html}
+        </div>"""
+
+    # Overall summary card
+    overall_ok = (checks_failed == 0)
+    bg_var = "accent" if overall_ok else "err"
+    cards += f"""
+        <div class="val-card val-card-overall" style="background:var(--{bg_var}-bg);border-color:var(--{bg_var}-bg);">
+          <div class="val-card-header">
+            <span class="val-source">Overall</span>
+            {status_badge(overall_ok, "all checks passed", f"{checks_failed} checks failed")}
+          </div>
+          <div class="val-stats">
+            <div class="stat">
+              <div class="stat-val">{checks_run}</div>
+              <div class="stat-label">checks run</div>
+            </div>
+            <div class="stat">
+              <div class="stat-val">{checks_failed}</div>
+              <div class="stat-label">failed</div>
+            </div>
+          </div>
+        </div>"""
+
+    return cards
+
+
 def build_dataset_rows(datasets):
     rows = ""
     for name, df in datasets:
         if df is None:
-            rows += f"<tr><td>{name}</td><td colspan='4' class='muted'>not found</td></tr>"
+            rows += f"<tr><td><code>{name}</code></td><td colspan='4' class='muted'>not found</td></tr>"
             continue
-        ts = df.get("timestamp", df.iloc[:, 0]) if "timestamp" in df.columns else df.iloc[:, 0]
+        ts = df["timestamp"] if "timestamp" in df.columns else df.iloc[:, 0]
         rows += f"""<tr>
           <td><code>{name}</code></td>
           <td>{len(df):,}</td>
@@ -56,10 +143,10 @@ def build_dataset_rows(datasets):
 def build_target_rows(features_df):
     if features_df is None:
         return "<tr><td colspan='5' class='muted'>features.parquet not found</td></tr>"
-    rows = ""
     target_cols = [c for c in features_df.columns if c.startswith("target_")]
     if not target_cols:
         return "<tr><td colspan='5' class='muted'>no target_ columns found</td></tr>"
+    rows = ""
     for col in target_cols:
         s = features_df[col]
         rows += f"""<tr>
@@ -72,52 +159,12 @@ def build_target_rows(features_df):
     return rows
 
 
-def fmt_rows(val):
-    try:
-        return f"{int(val):,}"
-    except (TypeError, ValueError):
-        return str(val)
-
-
-def build_validation_cards(metrics):
-    if "error" in metrics:
-        return f'<p class="muted">Could not load validation_metrics.json: {metrics["error"]}</p>'
-
-    cards = ""
-    for source, info in metrics.items():
-        if not isinstance(info, dict):
-            continue
-        rows_val = info.get("rows", "—")
-        null_pct = info.get("null_pct_avg", None)
-        null_str = f"{null_pct * 100:.2f}%" if null_pct is not None else "—"
-        null_ok = null_pct is not None and null_pct < 0.01
-        metric_list = info.get("metrics", [])
-        metric_tags = "".join(f'<span class="tag">{m}</span>' for m in metric_list)
-
-        cards += f"""
-        <div class="val-card">
-          <div class="val-card-header">
-            <span class="val-source">{source}</span>
-            {status_badge(null_ok, "clean", "nulls detected")}
-          </div>
-          <div class="val-stats">
-            <div class="stat"><div class="stat-val">{fmt_rows(rows_val)}</div><div class="stat-label">rows</div></div>
-            <div class="stat"><div class="stat-val">{null_str}</div><div class="stat-label">null avg</div></div>
-            <div class="stat"><div class="stat-val">{len(metric_list)}</div><div class="stat-label">metrics</div></div>
-          </div>
-          <div class="tag-group">{metric_tags}</div>
-        </div>"""
-    return cards
-
+# ── HTML render ───────────────────────────────────────────────────────────────
 
 def render(commit, branch, run_time, validation_metrics, dataset_rows, target_rows, val_cards, raw_json):
-    passed = all(
-        isinstance(v, dict) and v.get("null_pct_avg", 1) < 0.01
-        for v in validation_metrics.values()
-        if isinstance(v, dict)
-    ) if "error" not in validation_metrics else False
-
-    overall_badge = status_badge(passed, "all checks passed", "issues detected")
+    checks_failed = validation_metrics.get("checks_failed", 1) if "error" not in validation_metrics else 1
+    overall_ok    = (checks_failed == 0)
+    overall_badge = status_badge(overall_ok, "all checks passed", "issues detected")
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -141,8 +188,6 @@ def render(commit, branch, run_time, validation_metrics, dataset_rows, target_ro
     --accent: #1d6b4a;
     --accent-bg: #e1f5ee;
     --accent-text: #085041;
-    --warn: #854f0b;
-    --warn-bg: #faeeda;
     --err: #a32d2d;
     --err-bg: #fcebeb;
     --err-text: #501313;
@@ -166,8 +211,6 @@ def render(commit, branch, run_time, validation_metrics, dataset_rows, target_ro
       --accent: #5dcaa5;
       --accent-bg: #04342c;
       --accent-text: #9fe1cb;
-      --warn: #ef9f27;
-      --warn-bg: #412402;
       --err: #e24b4a;
       --err-bg: #501313;
       --err-text: #f7c1c1;
@@ -203,147 +246,100 @@ def render(commit, branch, run_time, validation_metrics, dataset_rows, target_ro
   .header-title span {{ color: var(--text-2); font-weight: 400; }}
   .header-meta {{ font-size: 13px; color: var(--text-2); margin-top: 6px; display: flex; flex-direction: column; gap: 3px; }}
   .header-meta i {{ font-size: 14px; vertical-align: -2px; margin-right: 5px; color: var(--text-3); }}
-  .overall {{ display: flex; align-items: center; gap: 10px; }}
 
   .section {{ margin-bottom: 1.25rem; }}
   .section-title {{
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--text-3);
-    margin-bottom: 0.75rem;
-    padding-left: 2px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--text-3);
+    margin-bottom: 0.75rem; padding-left: 2px;
   }}
 
   .card {{
-    background: var(--bg);
-    border: 0.5px solid var(--border);
-    border-radius: var(--radius);
-    padding: 1.25rem 1.5rem;
+    background: var(--bg); border: 0.5px solid var(--border);
+    border-radius: var(--radius); padding: 1.25rem 1.5rem;
   }}
 
   .badge {{
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 12px;
-    font-weight: 500;
-    padding: 4px 10px;
-    border-radius: 20px;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 20px;
   }}
   .badge i {{ font-size: 14px; }}
-  .badge-ok {{ background: var(--accent-bg); color: var(--accent-text); }}
-  .badge-fail {{ background: var(--err-bg); color: var(--err-text); }}
-  .badge-info {{ background: var(--info-bg); color: var(--info); }}
+  .badge-ok   {{ background: var(--accent-bg); color: var(--accent-text); }}
+  .badge-fail {{ background: var(--err-bg);    color: var(--err-text); }}
 
   .steps {{ display: flex; flex-direction: column; gap: 8px; }}
   .step {{
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 14px;
-    background: var(--bg-2);
-    border: 0.5px solid var(--border);
-    border-radius: var(--radius-sm);
-    font-size: 14px;
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px; background: var(--bg-2);
+    border: 0.5px solid var(--border); border-radius: var(--radius-sm); font-size: 14px;
   }}
   .step-num {{
-    width: 24px; height: 24px;
-    border-radius: 50%;
-    background: var(--accent-bg);
-    color: var(--accent-text);
-    font-size: 11px;
-    font-weight: 700;
-    display: flex; align-items: center; justify-content: center;
-    flex-shrink: 0;
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--accent-bg); color: var(--accent-text);
+    font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }}
-  .step-name {{ flex: 1; font-weight: 500; }}
+  .step-name   {{ flex: 1; font-weight: 500; }}
   .step-detail {{ font-size: 12px; color: var(--text-2); }}
 
   .val-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }}
   .val-card {{
-    background: var(--bg);
-    border: 0.5px solid var(--border);
-    border-radius: var(--radius);
-    padding: 1.1rem 1.25rem;
+    background: var(--bg); border: 0.5px solid var(--border);
+    border-radius: var(--radius); padding: 1.1rem 1.25rem;
   }}
   .val-card-header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }}
-  .val-source {{ font-size: 14px; font-weight: 600; }}
-  .val-stats {{ display: flex; gap: 1.5rem; margin-bottom: 12px; }}
-  .stat-val {{ font-size: 22px; font-weight: 600; letter-spacing: -0.5px; }}
-  .stat-label {{ font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; }}
-  .tag-group {{ display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }}
+  .val-source  {{ font-size: 14px; font-weight: 600; }}
+  .val-stats   {{ display: flex; gap: 1.5rem; margin-bottom: 12px; }}
+  .stat-val    {{ font-size: 22px; font-weight: 600; letter-spacing: -0.5px; }}
+  .stat-label  {{ font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; }}
+  .tag-group   {{ display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }}
   .tag {{
-    font-size: 11px;
-    background: var(--bg-3);
-    color: var(--text-2);
-    border-radius: 4px;
-    padding: 2px 8px;
-    font-family: var(--mono);
-    border: 0.5px solid var(--border);
+    font-size: 11px; background: var(--bg-3); color: var(--text-2);
+    border-radius: 4px; padding: 2px 8px;
+    font-family: var(--mono); border: 0.5px solid var(--border);
   }}
+  .err-item {{
+    font-size: 12px; color: var(--err);
+    display: flex; align-items: center; gap: 5px; margin-top: 6px;
+  }}
+  .err-item i {{ font-size: 13px; }}
 
   .table-wrap {{ overflow-x: auto; }}
   table {{ width: 100%; border-collapse: collapse; font-size: 13.5px; }}
   th {{
-    text-align: left;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text-3);
-    padding: 8px 12px;
-    border-bottom: 0.5px solid var(--border-2);
+    text-align: left; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3);
+    padding: 8px 12px; border-bottom: 0.5px solid var(--border-2);
   }}
   td {{ padding: 9px 12px; border-bottom: 0.5px solid var(--border); color: var(--text); }}
   tr:last-child td {{ border-bottom: none; }}
   tr:hover td {{ background: var(--bg-2); }}
   code {{
-    font-family: var(--mono);
-    font-size: 12px;
-    background: var(--bg-3);
-    padding: 1px 6px;
-    border-radius: 4px;
-    color: var(--accent);
+    font-family: var(--mono); font-size: 12px;
+    background: var(--bg-3); padding: 1px 6px;
+    border-radius: 4px; color: var(--accent);
   }}
   .muted {{ color: var(--text-3); font-style: italic; }}
 
   details {{ border: 0.5px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }}
   summary {{
-    padding: 10px 14px;
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-2);
-    background: var(--bg-2);
-    user-select: none;
-    list-style: none;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    padding: 10px 14px; cursor: pointer; font-size: 13px; font-weight: 500;
+    color: var(--text-2); background: var(--bg-2); user-select: none;
+    list-style: none; display: flex; align-items: center; gap: 8px;
   }}
   summary::-webkit-details-marker {{ display: none; }}
   summary i {{ font-size: 15px; transition: transform 0.2s; }}
   details[open] summary i.chevron {{ transform: rotate(180deg); }}
   pre {{
-    margin: 0;
-    padding: 1rem 1.25rem;
-    font-family: var(--mono);
-    font-size: 12px;
-    line-height: 1.7;
-    color: var(--text-2);
-    overflow-x: auto;
-    background: var(--bg);
+    margin: 0; padding: 1rem 1.25rem; font-family: var(--mono);
+    font-size: 12px; line-height: 1.7; color: var(--text-2);
+    overflow-x: auto; background: var(--bg);
     border-top: 0.5px solid var(--border);
   }}
 
   .footer {{
-    text-align: center;
-    font-size: 12px;
-    color: var(--text-3);
-    margin-top: 2rem;
-    padding-top: 1.5rem;
+    text-align: center; font-size: 12px; color: var(--text-3);
+    margin-top: 2rem; padding-top: 1.5rem;
     border-top: 0.5px solid var(--border);
   }}
 </style>
@@ -359,17 +355,17 @@ def render(commit, branch, run_time, validation_metrics, dataset_rows, target_ro
         <div><i class="ti ti-clock" aria-hidden="true"></i>{run_time}</div>
       </div>
     </div>
-    <div class="overall">{overall_badge}</div>
+    <div>{overall_badge}</div>
   </div>
 
   <div class="section">
     <div class="section-title">Pipeline stages</div>
     <div class="card">
       <div class="steps">
-        <div class="step"><div class="step-num">1</div><div class="step-name">ingest</div><div class="step-detail">ingest_metrics.py</div><span class="badge badge-ok"><i class="ti ti-circle-check"></i> done</span></div>
-        <div class="step"><div class="step-num">2</div><div class="step-name">validate</div><div class="step-detail">validate_data.py</div><span class="badge badge-ok"><i class="ti ti-circle-check"></i> done</span></div>
-        <div class="step"><div class="step-num">3</div><div class="step-name">featurize</div><div class="step-detail">featurize.py</div><span class="badge badge-ok"><i class="ti ti-circle-check"></i> done</span></div>
-        <div class="step"><div class="step-num">4</div><div class="step-name">split</div><div class="step-detail">split_dataset.py</div><span class="badge badge-ok"><i class="ti ti-circle-check"></i> done</span></div>
+        <div class="step"><div class="step-num">1</div><div class="step-name">ingest</div><div class="step-detail">ingest_metrics.py</div><span class="badge badge-ok" style="margin-left:auto"><i class="ti ti-circle-check"></i> done</span></div>
+        <div class="step"><div class="step-num">2</div><div class="step-name">validate</div><div class="step-detail">validate_data.py</div><span class="badge badge-ok" style="margin-left:auto"><i class="ti ti-circle-check"></i> done</span></div>
+        <div class="step"><div class="step-num">3</div><div class="step-name">featurize</div><div class="step-detail">featurize.py</div><span class="badge badge-ok" style="margin-left:auto"><i class="ti ti-circle-check"></i> done</span></div>
+        <div class="step"><div class="step-num">4</div><div class="step-name">split</div><div class="step-detail">split_dataset.py</div><span class="badge badge-ok" style="margin-left:auto"><i class="ti ti-circle-check"></i> done</span></div>
       </div>
     </div>
   </div>
@@ -386,12 +382,8 @@ def render(commit, branch, run_time, validation_metrics, dataset_rows, target_ro
     <div class="card">
       <div class="table-wrap">
         <table>
-          <thead><tr>
-            <th>Dataset</th><th>Rows</th><th>Date start</th><th>Date end</th><th>Columns</th>
-          </tr></thead>
-          <tbody>
-            {dataset_rows}
-          </tbody>
+          <thead><tr><th>Dataset</th><th>Rows</th><th>Date start</th><th>Date end</th><th>Columns</th></tr></thead>
+          <tbody>{dataset_rows}</tbody>
         </table>
       </div>
     </div>
@@ -402,12 +394,8 @@ def render(commit, branch, run_time, validation_metrics, dataset_rows, target_ro
     <div class="card">
       <div class="table-wrap">
         <table>
-          <thead><tr>
-            <th>Target</th><th>Mean</th><th>Std</th><th>Min</th><th>Max</th>
-          </tr></thead>
-          <tbody>
-            {target_rows}
-          </tbody>
+          <thead><tr><th>Target</th><th>Mean</th><th>Std</th><th>Min</th><th>Max</th></tr></thead>
+          <tbody>{target_rows}</tbody>
         </table>
       </div>
     </div>
@@ -425,38 +413,36 @@ def render(commit, branch, run_time, validation_metrics, dataset_rows, target_ro
     </details>
   </div>
 
-  <div class="footer">
-    Generated by DVC Pipeline &nbsp;·&nbsp; {run_time}
-  </div>
+  <div class="footer">Generated by DVC Pipeline &nbsp;·&nbsp; {run_time}</div>
 
 </div>
 </body>
 </html>"""
 
 
+# ── Entry point ───────────────────────────────────────────────────────────────
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--commit", default="unknown")
-    parser.add_argument("--branch", default="unknown")
+    parser.add_argument("--commit",   default="unknown")
+    parser.add_argument("--branch",   default="unknown")
     parser.add_argument("--run-time", default=datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC"))
-    parser.add_argument("--output", default="report.html")
+    parser.add_argument("--output",   default="report.html")
     args = parser.parse_args()
 
     validation_metrics = load_json("data/validation_metrics.json")
-    raw_json = json.dumps(validation_metrics, indent=2)
-
-    features_df = load_parquet("data/processed/features.parquet")
-    if isinstance(features_df, tuple):
-        features_df = None
+    raw_json           = json.dumps(validation_metrics, indent=2)
 
     datasets = []
     for name in ["features", "train", "val", "test"]:
         df = load_parquet(f"data/processed/{name}.parquet")
-        datasets.append((name, None if isinstance(df, tuple) else df))
+        datasets.append((name, df))
 
-    val_cards = build_validation_cards(validation_metrics)
+    features_df = datasets[0][1]  # first entry is features
+
+    val_cards    = build_validation_cards(validation_metrics)
     dataset_rows = build_dataset_rows(datasets)
-    target_rows = build_target_rows(features_df)
+    target_rows  = build_target_rows(features_df)
 
     html = render(
         commit=args.commit,
@@ -470,7 +456,7 @@ def main():
     )
 
     Path(args.output).write_text(html, encoding="utf-8")
-    print(f"Report written → {args.output}")
+    print(f"Report written -> {args.output}")
 
 
 if __name__ == "__main__":
