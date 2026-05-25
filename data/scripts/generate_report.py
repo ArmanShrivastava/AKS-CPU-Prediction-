@@ -72,6 +72,13 @@ def build_target_rows(features_df):
     return rows
 
 
+def fmt_rows(val):
+    try:
+        return f"{int(val):,}"
+    except (TypeError, ValueError):
+        return str(val)
+
+
 def build_validation_cards(metrics):
     if "error" in metrics:
         return f'<p class="muted">Could not load validation_metrics.json: {metrics["error"]}</p>'
@@ -94,7 +101,7 @@ def build_validation_cards(metrics):
             {status_badge(null_ok, "clean", "nulls detected")}
           </div>
           <div class="val-stats">
-            <div class="stat"><div class="stat-val">{rows_val:,}</div><div class="stat-label">rows</div></div>
+            <div class="stat"><div class="stat-val">{fmt_rows(rows_val)}</div><div class="stat-label">rows</div></div>
             <div class="stat"><div class="stat-val">{null_str}</div><div class="stat-label">null avg</div></div>
             <div class="stat"><div class="stat-val">{len(metric_list)}</div><div class="stat-label">metrics</div></div>
           </div>
