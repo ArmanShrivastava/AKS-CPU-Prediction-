@@ -62,7 +62,7 @@ stages:
               azureSubscription: 'SMS-ARM-SVC'
               scriptType: bash
               scriptLocation: inlineScript
-              addSpnToEnvironment: true          # <-- this is the key addition
+              addSpnToEnvironment: true
               inlineScript: |
                 az account show
                 # Export SP credentials so subsequent steps can use them
@@ -88,11 +88,11 @@ stages:
             env:
               AZURE_CLIENT_ID: $(AZURE_CLIENT_ID)
               AZURE_CLIENT_SECRET: $(AZURE_CLIENT_SECRET)
-              AZURE_TENANT_ID: $(AZURE_TENANT_ID)
-              AZURE_SUBSCRIPTION_ID: $(AZURE_SUBSCRIPTION_ID)
-              AZURE_RESOURCE_GROUP: $(AZURE_RESOURCE_GROUP)
-              AKS_CLUSTER_NAME: $(AKS_CLUSTER_NAME)
-              AZURE_SERVICEBUS_NAMESPACE: $(AZURE_SERVICEBUS_NAMESPACE)
+              AZURE_TENANT_ID: 7b137d3d-85e1-4661-adcb-1508632797fb
+              AZURE_SUBSCRIPTION_ID: 11318a43-071d-4fda-b43a-bd719a191760
+              AZURE_RESOURCE_GROUP: SMS-RG
+              AKS_CLUSTER_NAME: sms-aks-dev-cluster
+              AZURE_SERVICEBUS_NAMESPACE: sms-nonprod-ukwt-sbn
 
           # ── Step 8: Push Updated Artifacts ──────────────────────────
           - script: |
