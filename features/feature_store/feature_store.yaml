@@ -1,0 +1,9 @@
+project: sms_aiops
+registry: ../../data/feast_registry/registry.db
+provider: local
+online_store:
+    type: redis
+    connection_string: "metacode-nonprod.redis.cache.windows.net:6380,password=REDACTED,ssl=True"
+offline_store:
+    type: file
+entity_key_serialization_version: 3
