@@ -141,3 +141,38 @@ sms-aiop/
 └── .github/workflows/
     ├── train_on_push.yml     ← CML + DVC
     └── deploy_on_promote.yml ← KServe update
+
+
+Now Integrating MlFlow with AKS
+
+1. Training code runs
+2. MLflow client sends HTTP requests
+3. Tracking Server receives them
+4. Metadata → PostgreSQL
+5. Artifacts → Azure Blob
+6. Registry manages model versions
+
+
+In AKS Terms (DevOps Mapping)
+
+MLflow Component	  Kubernetes Equivalent
+Tracking Server	  Deployment + Service
+PostgreSQL	        StatefulSet or Managed DB
+Blob Storage	     External Azure Service
+Model Registry	     MLflow feature layer
+
+Git Push
+   ↓
+Azure Pipeline
+   ↓
+Training Job on AKS
+   ↓
+Logs metrics to MLflow
+   ↓
+Stores model in Blob
+   ↓
+Registers model v7
+   ↓
+Promote to Staging
+   ↓
+Inference service pulls Production model

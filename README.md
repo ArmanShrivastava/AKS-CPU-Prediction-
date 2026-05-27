@@ -646,3 +646,88 @@ Service Bus Events
 Retraining / Scaling / Alerts
 ```
 
+password (mlops-env) smsagent@SMS-Non-Prod-1:~$ POSTGRES_PASSWORD="mlflow-pg-$(python3 -c "import secrets; print(secrets.token_hex(8))")"
+echo "PostgreSQL password: $POSTGRES_PASSWORD"
+echo "Save this: $POSTGRES_PASSWORD"
+PostgreSQL password: mlflow-pg-9738e679628419db
+Save this: mlflow-pg-9738e679628419db
+(mlops-env) smsagent@SMS-Non-Prod-1:~$
+
+
+Fernet key: hpOKcm5XY3yCqy7B92yzI7A1LQ_bvmN6T5_E0q2MtEA=
+
+backend port 7080
+forntend port 4000
+
+Here are the commands to access MLflow:
+
+**Step 1: Open a terminal and create an SSH tunnel (this keeps it running)**
+
+```powershell
+ssh -i "C:\Users\ArmanShrivastava\Downloads\SMS-Non-Prod-1_key.pem" -L 4000:127.0.0.1:4000 smsagent@74.177.201.248 -N
+```
+
+**Step 2: In a different terminal tab, access MLflow**
+
+```powershell
+# Option 1: Open in default browser
+start "http://localhost:4000"
+
+# Option 2: Just open the URL manually in your browser
+http://localhost:4000
+```
+
+**What these commands do:**
+- **SSH tunnel command**: Forwards your local `localhost:4000` to the jump host's `127.0.0.1:4000` (where MLflow is running)
+- The `-N` flag means no commands will be executed, just port forwarding
+- Keep this terminal window open; closing it will break the tunnel
+
+**Quick setup:**
+1. Open **PowerShell** 
+2. Run the SSH tunnel command
+3. Open another **PowerShell** or browser and go to `http://localhost:4000`
+
+The tunnel is already active in one of your terminals. If you want to access it now, just navigate to **http://localhost:4000** in your browser.
+
+---
+
+## Accessing Apache Airflow
+
+Airflow is deployed on AKS and accessible via port **7080** (local) mapping to port **8080** (internal webserver).
+
+**Step 1: Create SSH tunnel for Airflow**
+
+```powershell
+ssh -i "C:\Users\ArmanShrivastava\Downloads\SMS-Non-Prod-1_key.pem" -L 7080:127.0.0.1:7080 smsagent@74.177.201.248 -N
+```
+
+**Step 2: Access Airflow UI**
+
+```powershell
+# Open in default browser
+start "http://localhost:7080"
+
+# Or navigate manually to: http://localhost:7080
+```
+
+**Login Credentials:**
+- Username: `admin`
+- Password: `AirflowAdmin2024!`
+
+**What this does:**
+- Forwards local `localhost:7080` to jump host's `127.0.0.1:7080`
+- Airflow API Server runs internally on port 8080
+- Keep the tunnel terminal open to maintain the connection
+
+**Airflow Components Running:**
+- ✅ Scheduler (orchestrates DAGs)
+- ✅ DAG Processor (scans DAGs)
+- ✅ Worker (KubernetesExecutor - runs tasks as pods)
+- ✅ Triggerer (event-based task triggering)
+- ✅ PostgreSQL (metadata database)
+- ✅ Redis (message broker)
+
+**DAG Repository:**
+- Source: Azure DevOps (https://dev.azure.com/Apps0445/Student%20Management%20System/_git/SMS.MachineLearning)
+- Path: `pipelines/airflow_dags`
+- Synced to: `/opt/airflow/dags` (inside Airflow pods)

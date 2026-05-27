@@ -1,126 +1,109 @@
-"""
-Stage 3: Transform raw CSVs into ML-ready features.
-Outputs data/processed/features.parquet — DVC-tracked.
-"""
-import logging
-from pathlib import Path
-import numpy as np
-import pandas as pd
-import yaml
+# MLflow Tracking Server Helm values
+# Chart: community-charts/mlflow
 
-log = logging.getLogger(__name__)
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+replicaCount: 1
+# Single replica is fine for a POC/team use.
+# For HA: set to 2+ and ensure PostgreSQL connection pooling.
 
-with open("params.yaml") as f:
-    params = yaml.safe_load(f)
+image:
+  repository: ghcr.io/mlflow/mlflow
+  tag: v2.14.0
+  pullPolicy: IfNotPresent
+  # IfNotPresent: pull only if image not cached on node
+  # Always: pull on every pod start (useful if you use :latest tag)
 
-LAG_WINDOWS     = params["features"]["lag_windows"]
-ROLLING_WINDOWS = params["features"]["rolling_windows"]
-HORIZON_AKS     = params["features"]["target_horizon_aks"]
-HORIZON_QUEUE   = params["features"]["target_horizon_queue"]
+service:
+  type: ClusterIP
+  # ClusterIP: only accessible within the cluster
+  # Access locally via: kubectl port-forward svc/mlflow 5000:5000 -n mlflow
+  # Access from other pods via: http://mlflow.mlflow.svc.cluster.local:5000
+  port: 5000
 
-def load_wide(path, value_col="avg"):
-    """Load long-format CSV and pivot to wide format (one column per metric)."""
-    df = pd.read_csv(path, parse_dates=["timestamp"])
-    df = df.pivot_table(
-        index="timestamp", columns="metric", values=value_col, aggfunc="mean"
-    ).reset_index()
-    df.columns.name = None
-    return df.sort_values("timestamp").reset_index(drop=True)
+# Environment variables injected into the MLflow pod
+extraEnvVars:
+  # PostgreSQL backend store URI
+  # Format: dialect+driver://username:password@host:port/database
+  # We use a Kubernetes secret for the password (referenced below)
+  - name: MLFLOW_BACKEND_STORE_URI
+    value: "postgresql://mlflow:$(POSTGRES_PASSWORD)@mlflow-postgres-postgresql.mlflow.svc.cluster.local:5432/mlflow"
 
-def add_time_features(df):
-    df["hour"]       = df["timestamp"].dt.hour
-    df["minute"]     = df["timestamp"].dt.minute
-    df["dayofweek"]  = df["timestamp"].dt.dayofweek
-    df["dayofmonth"] = df["timestamp"].dt.day
-    df["month"]      = df["timestamp"].dt.month
-    df["is_weekend"] = (df["dayofweek"] >= 5).astype(int)
-    df["is_business_hours"] = (
-        (df["hour"] >= 9) & (df["hour"] < 18) & (~df["is_weekend"].astype(bool))
-    ).astype(int)
-    # Cyclic encoding — hour 23 and hour 0 should be "close" to each other
-    df["hour_sin"] = np.sin(2 * np.pi * df["hour"] / 24)
-    df["hour_cos"] = np.cos(2 * np.pi * df["hour"] / 24)
-    df["dow_sin"]  = np.sin(2 * np.pi * df["dayofweek"] / 7)
-    df["dow_cos"]  = np.cos(2 * np.pi * df["dayofweek"] / 7)
-    return df
+  # Azure Blob artifact store
+  # wasbs:// = Windows Azure Storage Blob Secure (HTTPS)
+  # Format: wasbs://<container>@<account>.blob.core.windows.net/<path>
+  - name: MLFLOW_DEFAULT_ARTIFACT_ROOT
+    value: "wasbs://mlflow-artifacts@STORAGE_ACCOUNT_PLACEHOLDER.blob.core.windows.net/"
 
-def add_lag_features(df, numeric_cols):
-    for col in numeric_cols:
-        for lag in LAG_WINDOWS:
-            df[f"{col}__lag{lag}"] = df[col].shift(lag)
-    return df
+  # Connection string for Azure Blob (mlflow uses this for wasbs:// URIs)
+  - name: AZURE_STORAGE_CONNECTION_STRING
+    valueFrom:
+      secretKeyRef:
+        name: mlflow-azure-secret
+        key: connection-string
 
-def add_rolling_features(df, numeric_cols):
-    for col in numeric_cols:
-        for window in ROLLING_WINDOWS:
-            df[f"{col}__roll{window}_mean"] = df[col].rolling(window, min_periods=1).mean()
-            df[f"{col}__roll{window}_std"]  = df[col].rolling(window, min_periods=1).std().fillna(0)
-            df[f"{col}__roll{window}_max"]  = df[col].rolling(window, min_periods=1).max()
-    return df
+  # PostgreSQL password from Kubernetes secret
+  - name: POSTGRES_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: mlflow-postgres-secret
+        key: password
 
-def add_diff_features(df, numeric_cols):
-    """Rate of change features — how fast is the metric moving?"""
-    for col in numeric_cols:
-        df[f"{col}__diff1"]  = df[col].diff(1)
-        df[f"{col}__diff12"] = df[col].diff(12)   # 1-hour rate of change
-    return df
+# Command that starts the MLflow server
+# We use gunicorn for production (Flask dev server is single-threaded)
+command:
+  - mlflow
+  - server
+  - --host=0.0.0.0
+  - --port=5000
+  - --workers=2
 
-def main():
-    raw_dir = Path("data/raw")
-    out_dir = Path("data/processed")
-    out_dir.mkdir(parents=True, exist_ok=True)
+resources:
+  requests:
+    memory: "512Mi"
+    cpu: "250m"
+  limits:
+    memory: "1Gi"
+    cpu: "500m"
 
-    aks = load_wide(raw_dir / "aks_metrics.csv")
-    sb  = load_wide(raw_dir / "servicebus_metrics.csv")
+# Liveness probe: if MLflow stops responding, Kubernetes restarts the pod
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 5000
+  initialDelaySeconds: 30
+  periodSeconds: 30
+  failureThreshold: 3
 
-    log.info(f"AKS shape: {aks.shape}")
-    log.info(f"Service Bus shape: {sb.shape}")
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 5000
+  initialDelaySeconds: 15
+  periodSeconds: 10
 
-    # Merge on timestamp — AKS is the "left" spine, SB is joined to nearest 5-min interval
-    df = pd.merge_asof(
-        aks.sort_values("timestamp"),
-        sb.sort_values("timestamp"),
-        on="timestamp",
-        tolerance=pd.Timedelta("5min"),
-        direction="nearest",
-        suffixes=("_aks", "_sb"),
-    )
-    df = df.sort_values("timestamp").reset_index(drop=True)
-    log.info(f"Merged shape: {df.shape}")
 
-    df = add_time_features(df)
+# Replace STORAGE_ACCOUNT_PLACEHOLDER with actual value
+sed -i "s/STORAGE_ACCOUNT_PLACEHOLDER/$STORAGE_ACCOUNT/" \
+    infra/helm-values/mlflow-values.yaml
 
-    # Only add lag/rolling/diff to numeric metric columns (not time features)
-    exclude = {"timestamp","hour","minute","dayofweek","dayofmonth",
-               "month","is_weekend","is_business_hours",
-               "hour_sin","hour_cos","dow_sin","dow_cos"}
-    numeric_cols = [c for c in df.columns if c not in exclude and df[c].dtype != object]
+# Install MLflow
+helm install mlflow community-charts/mlflow \
+    --namespace mlflow \
+    --values infra/helm-values/mlflow-values.yaml \
+    --wait \
+    --timeout 10m
 
-    df = add_lag_features(df, numeric_cols)
-    df = add_rolling_features(df, numeric_cols)
-    df = add_diff_features(df, numeric_cols)
+# Watch the pod start
+kubectl rollout status deployment/mlflow -n mlflow
+kubectl get pods -n mlflow
 
-    # ── Define prediction targets ──────────────────────────────────────────────
-    cpu_col   = "node_cpu_usage_percentage"
-    queue_col = "ActiveMessages"
+# Check logs for any startup errors
+kubectl logs deployment/mlflow -n mlflow
 
-    if cpu_col in df.columns:
-        df["target_cpu_15m"] = df[cpu_col].shift(-HORIZON_AKS)
+# Expected in logs:
+# [INFO] mlflow.store.db.utils: Creating initial MLflow database tables...
+# [INFO] Starting gunicorn 21.x.x
+# [INFO] Listening at: http://0.0.0.0:5000
 
-    if queue_col in df.columns:
-        df["target_queue_depth_30m"] = df[queue_col].shift(-HORIZON_QUEUE)
-
-    # Drop rows with NaN targets or leading NaN from lags
-    original_len = len(df)
-    df = df.dropna(subset=[c for c in ["target_cpu_15m","target_queue_depth_30m"] if c in df.columns])
-    df = df.reset_index(drop=True)
-    log.info(f"After dropna: {len(df)} rows (dropped {original_len - len(df)})")
-
-    out_path = out_dir / "features.parquet"
-    df.to_parquet(out_path, index=False, engine="pyarrow")
-    log.info(f"Features saved: {df.shape} → {out_path}")
-    log.info(f"Target columns: {[c for c in df.columns if c.startswith('target_')]}")
-
-if __name__ == "__main__":
-    main()
+# Access the UI
+kubectl port-forward svc/mlflow 5000:5000 -n mlflow &
+echo "MLflow UI: http://localhost:5000"

@@ -1,0 +1,125 @@
+
+z
+Z
+resource_id1Azure resource (aks-cluster, vm-name, queue-name)"resource_idJ	sms_aiops
+‰íÕĞˆ§Ç‰ïÕĞØÆşê
+@
+ 
+__dummy"
+__dummy_idJ	sms_aiops
+‰íÕĞˆ§Ç‰ïÕĞø¥½ë1"$a4e3b233-b591-416f-ad61-9bb21a62eab3*öñÕĞ˜Çñ‘2·
+á
+servicebus_queue_features	sms_aiopsresource_id"
+ActiveMessages"
+IncomingMessages"
+OutgoingMessages"
+DeadletteredMessages"
+ActiveMessages__lag1"
+ActiveMessages__lag6"
+ActiveMessages__roll12_mean"
+ActiveMessages__roll36_mean"
+ActiveMessages__diff12 8:Ÿ	timestampZ'%../../data/processed/features.parquetŠ1feast.infra.offline_stores.file_source.FileSource¢aks_features_source’ïÕĞÈÂÎÖ"ïÕĞˆåÎç@b
+resource_id’latestQ
+‰íÕĞÀµÍˆöñÕĞø•ŞI
+Õ·ÏïÕĞ
+ïÕĞæñÕĞ
+î×·ÏîñÕĞ2§
+Ğ
+aks_realtime_features	sms_aiopsresource_id"
+node_cpu_usage_percentage"&
+"node_memory_working_set_percentage"#
+node_cpu_usage_percentage__lag1"#
+node_cpu_usage_percentage__lag3"#
+node_cpu_usage_percentage__lag6"$
+ node_cpu_usage_percentage__lag12"$
+ node_cpu_usage_percentage__lag24"*
+&node_cpu_usage_percentage__roll12_mean"*
+&node_cpu_usage_percentage__roll36_mean"$
+ node_cpu_usage_percentage__diff1"
+hour_sin"
+hour_cos"
+dow_sin"
+dow_cos"
+
+is_weekend"
+is_business_hours2à¨:Ÿ	timestampZ'%../../data/processed/features.parquetŠ1feast.infra.offline_stores.file_source.FileSource¢aks_features_source’ïÕĞÈÂÎÖ"ïÕĞˆåÎç@b
+resource_id’latestR
+‰íÕĞ ÙŠ‰öñÕĞ˜Çñ‘
+Õ·ÏïÕĞ
+ïÕĞæñÕĞ
+î×·ÏîñÕĞ:ä
+Ã
+cpu_prediction_feature_service	sms_aiopsá
+aks_realtime_features
+node_cpu_usage_percentage&
+"node_memory_working_set_percentage#
+node_cpu_usage_percentage__lag1#
+node_cpu_usage_percentage__lag3#
+node_cpu_usage_percentage__lag6$
+ node_cpu_usage_percentage__lag12$
+ node_cpu_usage_percentage__lag24*
+&node_cpu_usage_percentage__roll12_mean*
+&node_cpu_usage_percentage__roll36_mean$
+ node_cpu_usage_percentage__diff1
+hour_sin
+hour_cos
+dow_sin
+dow_cos
+
+is_weekend
+is_business_hoursBk	timestampZ'%../../data/processed/features.parquet¢aks_features_source’ïÕĞÈÂÎÖ"ïÕĞˆåÎç*2All features needed for the AKS CPU forecast model
+‰íÕĞˆ§Ç‰ïÕĞø¥½ë:õ
+Ô
+ queue_prediction_feature_service	sms_aiopsó
+servicebus_queue_features
+ActiveMessages
+IncomingMessages
+OutgoingMessages
+DeadletteredMessages
+ActiveMessages__lag1
+ActiveMessages__lag6
+ActiveMessages__roll12_mean
+ActiveMessages__roll36_mean
+ActiveMessages__diff1Bk	timestampZ'%../../data/processed/features.parquet¢aks_features_source’ïÕĞÈÂÎÖ"ïÕĞˆåÎç*/All features needed for queue depth forecasting
+‰íÕĞˆ§Ç‰ïÕĞø¥½ëb«	timestampZ'%../../data/processed/features.parquetŠ1feast.infra.offline_stores.file_source.FileSource¢aks_features_sourceª	sms_aiops’‰íÕĞÀ»™ï"‰íÕĞÀµÍˆŠ+
+
+	sms_aiops
+‰íÕĞ˜Ë£ğïÕĞøóß×’Ë
+í
+servicebus_queue_features	sms_aiops"feature_view*‚
+á
+servicebus_queue_features	sms_aiopsresource_id"
+ActiveMessages"
+IncomingMessages"
+OutgoingMessages"
+DeadletteredMessages"
+ActiveMessages__lag1"
+ActiveMessages__lag6"
+ActiveMessages__roll12_mean"
+ActiveMessages__roll36_mean"
+ActiveMessages__diff12 8:Ÿ	timestampZ'%../../data/processed/features.parquetŠ1feast.infra.offline_stores.file_source.FileSource¢aks_features_source’‰íÕĞÀ»™ï"‰íÕĞÀµÍˆ@b
+resource_id’latest
+‰íÕĞÀµÍˆ‰íÕĞÀµÍˆ2‰íÕĞ ÙŠ‰B$2b0f7b50-247e-485e-ba9e-175015a0e048
+Ø
+aks_realtime_features	sms_aiops"feature_view*ñ
+Ğ
+aks_realtime_features	sms_aiopsresource_id"
+node_cpu_usage_percentage"&
+"node_memory_working_set_percentage"#
+node_cpu_usage_percentage__lag1"#
+node_cpu_usage_percentage__lag3"#
+node_cpu_usage_percentage__lag6"$
+ node_cpu_usage_percentage__lag12"$
+ node_cpu_usage_percentage__lag24"*
+&node_cpu_usage_percentage__roll12_mean"*
+&node_cpu_usage_percentage__roll36_mean"$
+ node_cpu_usage_percentage__diff1"
+hour_sin"
+hour_cos"
+dow_sin"
+dow_cos"
+
+is_weekend"
+is_business_hours2à¨:Ÿ	timestampZ'%../../data/processed/features.parquetŠ1feast.infra.offline_stores.file_source.FileSource¢aks_features_source’‰íÕĞÀ»™ï"‰íÕĞÀµÍˆ@b
+resource_id’latest
+‰íÕĞ ÙŠ‰‰íÕĞ ÙŠ‰2‰íÕĞ ÙŠ‰B$de4af1d1-371d-4b5b-b021-c3fe16edf752
