@@ -146,7 +146,7 @@ stages:
       displayName: 'Login to ACR'
       inputs:
         command: login
-        containerRegistry: $(acrName)-serviceconnection
+        containerRegistry: SMS-ARM-SVC
 
     - task: Docker@2
       displayName: 'Build Pipeline Runner Image'
@@ -154,7 +154,7 @@ stages:
         command: build
         repository: $(imageRepository)
         dockerfile: docker/Dockerfile
-        containerRegistry: $(acrName)-serviceconnection
+        containerRegistry: SMS-ARM-SVC
         arguments: >
           --build-arg BUILD_ID=$(Build.BuildId)
           --build-arg BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -168,7 +168,7 @@ stages:
       inputs:
         command: push
         repository: $(imageRepository)
-        containerRegistry: $(acrName)-serviceconnection
+        containerRegistry: SMS-ARM-SVC
         tags: |
           $(imageTag)
           latest
@@ -202,7 +202,7 @@ stages:
     - task: AzureCLI@2
       displayName: 'Connect to AKS'
       inputs:
-        azureSubscription: sms-dev-sc
+        azureSubscription: SMS-ARM-SVC
         scriptType: bash
         scriptLocation: inlineScript
         inlineScript: |
@@ -215,7 +215,7 @@ stages:
     - task: AzureCLI@2
       displayName: 'Verify Infrastructure'
       inputs:
-        azureSubscription: sms-dev-sc
+        azureSubscription: SMS-ARM-SVC
         scriptType: bash
         scriptLocation: inlineScript
         inlineScript: |
@@ -255,7 +255,7 @@ stages:
     - task: AzureCLI@2
       displayName: 'Connect to AKS and Trigger DAG'
       inputs:
-        azureSubscription: sms-dev-sc
+        azureSubscription: SMS-ARM-SVC
         scriptType: bash
         scriptLocation: inlineScript
         inlineScript: |
@@ -349,7 +349,7 @@ stages:
     - task: AzureCLI@2
       displayName: 'Deploy to KServe'
       inputs:
-        azureSubscription: sms-dev-sc
+        azureSubscription: SMS-ARM-SVC
         scriptType: bash
         scriptLocation: inlineScript
         inlineScript: |
@@ -383,7 +383,7 @@ stages:
     - task: AzureCLI@2
       displayName: 'Print Deployment Summary'
       inputs:
-        azureSubscription: sms-dev-sc
+        azureSubscription: SMS-ARM-SVC
         scriptType: bash
         scriptLocation: inlineScript
         inlineScript: |
