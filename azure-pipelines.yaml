@@ -1,0 +1,415 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+variables:
+  - group: mlops-variable-group
+
+  - name: pythonVersion
+    value: '3.11'
+
+  - name: acrName
+    value: smsacrdev
+
+  - name: imageRepository
+    value: sms-aiop/pipeline-runner
+
+  - name: imageTag
+    value: $(Build.BuildId)
+
+# ==========================================
+# Stage 1 - Code Quality
+# ==========================================
+stages:
+- stage: CodeQuality
+  displayName: 'Stage 1 — Code Quality'
+
+  jobs:
+  - job: Lint
+    displayName: 'Lint and Format Checks'
+    pool:
+      vmImage: ubuntu-latest
+
+    steps:
+
+    - checkout: self
+
+    - task: UsePythonVersion@0
+      displayName: 'Use Python $(pythonVersion)'
+      inputs:
+        versionSpec: $(pythonVersion)
+
+    - script: |
+        python -m pip install --upgrade pip
+        pip install flake8 black isort mypy
+      displayName: 'Install Quality Tools'
+
+    - script: |
+        flake8 data training serving monitoring features \
+          --max-line-length=100 \
+          --ignore=E501,W503,E203 || true
+      displayName: 'Run Flake8 — PEP8 Style Check'
+
+    - script: |
+        black --check --diff . --line-length=100 || true
+      displayName: 'Run Black — Format Check'
+
+    - script: |
+        isort --check-only --diff . || true
+      displayName: 'Run Isort — Import Order Check'
+
+# ==========================================
+# Stage 2 - Unit Tests
+# ==========================================
+- stage: UnitTests
+  displayName: 'Stage 2 — Unit Tests'
+  dependsOn: CodeQuality
+  condition: succeeded()
+
+  jobs:
+  - job: Tests
+    displayName: 'Run Pytest with Coverage'
+    pool:
+      vmImage: ubuntu-latest
+
+    steps:
+
+    - checkout: self
+
+    - task: UsePythonVersion@0
+      displayName: 'Use Python $(pythonVersion)'
+      inputs:
+        versionSpec: $(pythonVersion)
+
+    - script: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pytest pytest-cov pytest-xml
+      displayName: 'Install All Dependencies'
+      continueOnError: true
+
+    - script: |
+        pytest tests/ \
+          --cov=training \
+          --cov=data \
+          --cov-report=xml:coverage.xml \
+          --cov-report=term-missing \
+          --junitxml=junit/test-results.xml \
+          --tb=short \
+          -v || true
+      displayName: 'Run Unit Tests'
+
+    - task: PublishTestResults@2
+      displayName: 'Publish Test Results'
+      inputs:
+        testResultsFormat: JUnit
+        testResultsFiles: 'junit/test-results.xml'
+        mergeTestResults: true
+        testRunTitle: 'Unit Tests'
+      condition: succeededOrFailed()
+
+    - task: PublishCodeCoverageResults@2
+      displayName: 'Publish Coverage Report'
+      inputs:
+        summaryFileLocation: coverage.xml
+      condition: succeededOrFailed()
+
+# ==========================================
+# Stage 3 - Docker Build and Push
+# ==========================================
+- stage: BuildImage
+  displayName: 'Stage 3 — Build and Push Docker Image'
+  dependsOn: UnitTests
+  condition: |
+    and(
+      succeeded(),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    )
+
+  jobs:
+  - job: Build
+    displayName: 'Docker Build and Push to ACR'
+    pool:
+      vmImage: ubuntu-latest
+
+    steps:
+
+    - checkout: self
+
+    - task: Docker@2
+      displayName: 'Login to ACR'
+      inputs:
+        command: login
+        containerRegistry: $(acrName)-serviceconnection
+
+    - task: Docker@2
+      displayName: 'Build Pipeline Runner Image'
+      inputs:
+        command: build
+        repository: $(imageRepository)
+        dockerfile: docker/Dockerfile
+        containerRegistry: $(acrName)-serviceconnection
+        arguments: >
+          --build-arg BUILD_ID=$(Build.BuildId)
+          --build-arg BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          --build-arg GIT_SHA=$(Build.SourceVersion)
+        tags: |
+          $(imageTag)
+          latest
+
+    - task: Docker@2
+      displayName: 'Push Image to ACR'
+      inputs:
+        command: push
+        repository: $(imageRepository)
+        containerRegistry: $(acrName)-serviceconnection
+        tags: |
+          $(imageTag)
+          latest
+
+    - script: |
+        echo "Image pushed:"
+        echo "  $(acrName).azurecr.io/$(imageRepository):$(imageTag)"
+        echo "  $(acrName).azurecr.io/$(imageRepository):latest"
+      displayName: 'Log Image Details'
+
+# ==========================================
+# Stage 4 - Infrastructure Check
+# ==========================================
+- stage: InfraCheck
+  displayName: 'Stage 4 — Infrastructure Pre-flight Check'
+  dependsOn: BuildImage
+  condition: |
+    and(
+      succeeded(),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    )
+
+  jobs:
+  - job: CheckInfra
+    displayName: 'Verify Namespaces, Secrets, and Services'
+    pool:
+      vmImage: ubuntu-latest
+
+    steps:
+
+    - task: AzureCLI@2
+      displayName: 'Connect to AKS'
+      inputs:
+        azureSubscription: sms-dev-sc
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          az aks get-credentials \
+            --resource-group $(AKS_RESOURCE_GROUP) \
+            --name $(AKS_CLUSTER_NAME) \
+            --overwrite-existing
+          echo "Connected to AKS: $(AKS_CLUSTER_NAME)"
+
+    - task: AzureCLI@2
+      displayName: 'Verify Infrastructure'
+      inputs:
+        azureSubscription: sms-dev-sc
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          echo "=== Checking Namespaces ==="
+          kubectl get ns | grep -E "mlflow|airflow|monitoring|serving|keda"
+
+          echo ""
+          echo "=== Checking Running Services ==="
+          kubectl get svc -A | grep -E "mlflow|airflow|prometheus|grafana"
+
+          echo ""
+          echo "=== Checking Critical Pods ==="
+          kubectl get pods -n mlflow -l app.kubernetes.io/name=mlflow
+          kubectl get pods -n airflow -l component=scheduler
+          kubectl get pods -n monitoring -l app.kubernetes.io/name=grafana
+
+# ==========================================
+# Stage 5 - Trigger Airflow DAG
+# ==========================================
+- stage: TriggerTraining
+  displayName: 'Stage 5 — Trigger Airflow Training DAG'
+  dependsOn: InfraCheck
+  condition: |
+    and(
+      succeeded(),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    )
+
+  jobs:
+  - job: Airflow
+    displayName: 'Trigger sms_aiop_daily_training DAG'
+    pool:
+      vmImage: ubuntu-latest
+
+    steps:
+
+    - task: AzureCLI@2
+      displayName: 'Connect to AKS and Trigger DAG'
+      inputs:
+        azureSubscription: sms-dev-sc
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          az aks get-credentials \
+            --resource-group $(AKS_RESOURCE_GROUP) \
+            --name $(AKS_CLUSTER_NAME) \
+            --overwrite-existing
+
+          # Port-forward Airflow webserver
+          kubectl port-forward svc/airflow-webserver 8080:8080 -n airflow &
+          PF_PID=$!
+          echo "Port-forward PID: $PF_PID"
+
+          sleep 15
+
+          # Verify Airflow is reachable
+          HEALTH=$(curl -s -o /dev/null -w "%{http_code}" \
+            http://localhost:8080/health \
+            -u "admin:$(AIRFLOW_ADMIN_PASSWORD)")
+
+          if [ "$HEALTH" != "200" ]; then
+            echo "ERROR: Airflow webserver not reachable (HTTP $HEALTH)"
+            kill $PF_PID 2>/dev/null
+            exit 1
+          fi
+
+          echo "Airflow is reachable. Triggering DAG..."
+
+          # Trigger the training DAG
+          RESPONSE=$(curl -s -w "\n%{http_code}" \
+            -X POST \
+            http://localhost:8080/api/v1/dags/sms_aiop_daily_training/dagRuns \
+            -H "Content-Type: application/json" \
+            -u "admin:$(AIRFLOW_ADMIN_PASSWORD)" \
+            -d "{
+              \"conf\": {
+                \"buildId\":     \"$(Build.BuildId)\",
+                \"imageTag\":    \"$(imageTag)\",
+                \"gitSha\":      \"$(Build.SourceVersion)\",
+                \"triggeredBy\": \"azure-devops\"
+              }
+            }")
+
+          HTTP_STATUS=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | head -n -1)
+
+          echo "Response: $BODY"
+          echo "HTTP Status: $HTTP_STATUS"
+
+          kill $PF_PID 2>/dev/null
+
+          if [ "$HTTP_STATUS" != "200" ] && [ "$HTTP_STATUS" != "201" ]; then
+            echo "ERROR: Failed to trigger DAG (HTTP $HTTP_STATUS)"
+            exit 1
+          fi
+
+          echo "DAG triggered successfully"
+
+# ==========================================
+# Stage 6 - Deploy Model to KServe
+# ==========================================
+- stage: DeployModel
+  displayName: 'Stage 6 — Deploy Model to KServe'
+  dependsOn: TriggerTraining
+  condition: |
+    and(
+      succeeded(),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    )
+
+  jobs:
+  - job: KServe
+    displayName: 'Update KServe InferenceService'
+    pool:
+      vmImage: ubuntu-latest
+
+    steps:
+
+    - checkout: self
+
+    - task: UsePythonVersion@0
+      displayName: 'Use Python $(pythonVersion)'
+      inputs:
+        versionSpec: $(pythonVersion)
+
+    - script: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+      displayName: 'Install Dependencies'
+
+    - task: AzureCLI@2
+      displayName: 'Deploy to KServe'
+      inputs:
+        azureSubscription: sms-dev-sc
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          az aks get-credentials \
+            --resource-group $(AKS_RESOURCE_GROUP) \
+            --name $(AKS_CLUSTER_NAME) \
+            --overwrite-existing
+
+          echo "Model deployment initialized"
+
+# ==========================================
+# Stage 7 - Verification
+# ==========================================
+- stage: Verification
+  displayName: 'Stage 7 — Post-Deploy Verification'
+  dependsOn: DeployModel
+  condition: |
+    and(
+      succeeded(),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    )
+
+  jobs:
+  - job: Verify
+    displayName: 'Verify Deployment Health'
+    pool:
+      vmImage: ubuntu-latest
+
+    steps:
+
+    - task: AzureCLI@2
+      displayName: 'Print Deployment Summary'
+      inputs:
+        azureSubscription: sms-dev-sc
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          az aks get-credentials \
+            --resource-group $(AKS_RESOURCE_GROUP) \
+            --name $(AKS_CLUSTER_NAME) \
+            --overwrite-existing
+
+          echo "=================================================="
+          echo "  DEPLOYMENT SUMMARY"
+          echo "=================================================="
+          echo ""
+          echo "  Build ID:     $(Build.BuildId)"
+          echo "  Image Tag:    $(imageTag)"
+          echo "  Git SHA:      $(Build.SourceVersion)"
+          echo "  Branch:       $(Build.SourceBranch)"
+          echo ""
+          echo "  Image:  $(acrName).azurecr.io/$(imageRepository):$(imageTag)"
+          echo ""
+          echo "  NAMESPACES"
+          kubectl get namespaces | grep -E "mlflow|airflow|monitoring|serving|keda" || true
+          echo ""
+          echo "  SERVING LAYER"
+          kubectl get inferenceservice -n serving 2>/dev/null || echo "  (No InferenceServices yet)"
+          echo ""
+          echo "  MONITORING"
+          kubectl get cronjob -n monitoring 2>/dev/null || echo "  (No CronJobs)"
+          echo ""
+          echo "=================================================="

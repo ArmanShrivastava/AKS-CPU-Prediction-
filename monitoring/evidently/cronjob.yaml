@@ -1,0 +1,65 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: evidently-drift-detector
+  namespace: monitoring
+  labels:
+    component: drift-detection
+    team: mlops
+spec:
+  # Run at 3:00 AM UTC every day
+  # One hour after the training DAG starts (2 AM) — detects drift from yesterday
+  schedule: "0 3 * * *"
+
+  # Keep last 3 successful job records
+  successfulJobsHistoryLimit: 3
+  # Keep last 1 failed job record for debugging
+  failedJobsHistoryLimit: 1
+
+  jobTemplate:
+    spec:
+      # Retry failed jobs twice
+      backoffLimit: 2
+      # Kill job if it runs more than 30 minutes
+      activeDeadlineSeconds: 1800
+
+      template:
+        metadata:
+          labels:
+            component: drift-detection
+        spec:
+          serviceAccountName: default
+          restartPolicy: OnFailure
+
+          containers:
+            - name: drift-detector
+              image: smsacrdev.azurecr.io/sms-aiop/pipeline-runner:latest
+              imagePullPolicy: Always
+              command: ["python"]
+              args: ["monitoring/evidently/drift_detector.py"]
+
+              env:
+                - name: DRIFT_THRESHOLD
+                  value: "0.30"
+                - name: AZURE_SERVICEBUS_CONNECTION_STRING
+                  valueFrom:
+                    secretKeyRef:
+                      name: keda-servicebus-secret
+                      key: connection-string
+                      optional: true
+
+              resources:
+                requests:
+                  memory: "1Gi"
+                  cpu:    "500m"
+                limits:
+                  memory: "2Gi"
+                  cpu:    "1"
+
+              volumeMounts:
+                - name: data-vol
+                  mountPath: /workspace/data
+
+          volumes:
+            - name: data-vol
+              emptyDir: {}
