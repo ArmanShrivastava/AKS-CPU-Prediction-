@@ -1,0 +1,32 @@
+{
+  "start_time": "2026-06-01T10:22:24.505469",
+  "stages": {
+    "data_generation": {
+      "status": "success",
+      "output": "data\\raw\\demo_metrics.csv"
+    },
+    "feature_engineering": {
+      "status": "success",
+      "output": "data\\processed\\demo_features.csv"
+    },
+    "training": {
+      "status": "success",
+      "run_id": "62c5f03d1b974637b203ab94b7c5cd80",
+      "model_path": "training\\models\\demo_aks_cpu_forecast.pkl",
+      "quality_passed": true
+    },
+    "quality_gate": {
+      "status": "passed"
+    },
+    "kserve_deployment": {
+      "status": "failed",
+      "error": "name 'kserve_deploy_module' is not defined"
+    },
+    "model_serving": {
+      "status": "failed",
+      "error": "'prediction'"
+    }
+  },
+  "end_time": "2026-06-01T10:22:49.934202",
+  "duration_seconds": 25.428733
+}

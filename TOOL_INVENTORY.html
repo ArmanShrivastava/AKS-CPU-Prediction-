@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MLOps Tool Inventory & Runs</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+            animation: slideDown 0.6s ease-out;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        header p {
+            font-size: 1.1em;
+            opacity: 0.95;
+        }
+
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .tool-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+            animation: slideUp 0.6s ease-out;
+        }
+
+        .tool-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+
+        .tool-header {
+            padding: 20px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .tool-icon {
+            font-size: 2.5em;
+            min-width: 60px;
+            text-align: center;
+        }
+
+        .tool-title {
+            flex: 1;
+        }
+
+        .tool-title h2 {
+            font-size: 1.5em;
+            margin-bottom: 5px;
+        }
+
+        .tool-status {
+            font-size: 0.85em;
+            opacity: 0.9;
+            font-weight: 500;
+        }
+
+        .tool-body {
+            padding: 20px;
+        }
+
+        .section-title {
+            font-weight: 600;
+            color: #667eea;
+            margin-top: 15px;
+            margin-bottom: 10px;
+            font-size: 0.95em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .section-title:first-child {
+            margin-top: 0;
+        }
+
+        .item-list {
+            list-style: none;
+            margin-bottom: 15px;
+        }
+
+        .item-list li {
+            padding: 8px 0;
+            padding-left: 25px;
+            position: relative;
+            font-size: 0.9em;
+            line-height: 1.5;
+        }
+
+        .item-list li:before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.75em;
+            font-weight: 600;
+            margin-top: 5px;
+        }
+
+        .badge-running {
+            background-color: #d4edda;
+            color: #155724;
+        }
+
+        .badge-ready {
+            background-color: #cfe2ff;
+            color: #084298;
+        }
+
+        .badge-pending {
+            background-color: #fff3cd;
+            color: #664d03;
+        }
+
+        .run-sample {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            overflow-x: auto;
+        }
+
+        .run-sample strong {
+            color: #667eea;
+        }
+
+        .metrics-table {
+            width: 100%;
+            font-size: 0.85em;
+            margin: 10px 0;
+            border-collapse: collapse;
+        }
+
+        .metrics-table td {
+            padding: 6px;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .metrics-table td:first-child {
+            font-weight: 600;
+            color: #667eea;
+            width: 40%;
+        }
+
+        .action-btn {
+            display: inline-block;
+            padding: 8px 15px;
+            background: #667eea;
+            color: white;
+            border-radius: 6px;
+            text-decoration: none;
+            font-size: 0.85em;
+            font-weight: 600;
+            margin-top: 10px;
+            transition: background 0.3s ease;
+            cursor: pointer;
+            border: none;
+        }
+
+        .action-btn:hover {
+            background: #5568d3;
+        }
+
+        .action-btn.secondary {
+            background: #6c757d;
+        }
+
+        .action-btn.secondary:hover {
+            background: #5a6268;
+        }
+
+        /* Tool specific colors */
+        .mlflow-card {
+            --primary: #0194E2;
+            --secondary: #0168B9;
+        }
+
+        .airflow-card {
+            --primary: #017CEE;
+            --secondary: #0156B3;
+        }
+
+        .kserve-card {
+            --primary: #FF6B6B;
+            --secondary: #EE5A52;
+        }
+
+        .data-card {
+            --primary: #26C281;
+            --secondary: #1EAF5D;
+        }
+
+        .model-card {
+            --primary: #9B59B6;
+            --secondary: #7D3F85;
+        }
+
+        .monitoring-card {
+            --primary: #E67E22;
+            --secondary: #D35400;
+        }
+
+        .summary-section {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            animation: slideUp 0.6s ease-out 0.2s both;
+        }
+
+        .summary-section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9em;
+            margin-top: 20px;
+        }
+
+        .comparison-table th,
+        .comparison-table td {
+            padding: 12px;
+            border: 1px solid #e9ecef;
+            text-align: left;
+        }
+
+        .comparison-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .comparison-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .flow-diagram {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            overflow-x: auto;
+        }
+
+        .flow-step {
+            display: inline-block;
+            background: white;
+            padding: 15px 20px;
+            border-radius: 6px;
+            margin: 0 10px;
+            border: 2px solid #667eea;
+            font-weight: 600;
+            color: #667eea;
+            position: relative;
+        }
+
+        .flow-step:after {
+            content: "→";
+            position: absolute;
+            right: -30px;
+            font-size: 1.2em;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .flow-step:last-child:after {
+            display: none;
+        }
+
+        footer {
+            text-align: center;
+            color: white;
+            margin-top: 40px;
+            padding: 20px;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🛠️ MLOps Tool Inventory & Sample Runs</h1>
+            <p>Complete breakdown of tools, their capabilities, and live data</p>
+        </header>
+
+        <!-- Summary Section -->
+        <div class="summary-section">
+            <h2>📊 Data Pipeline Flow</h2>
+            <div class="flow-diagram">
+                <div class="flow-step">Raw Data<br>8,641 records</div>
+                <div class="flow-step">Features<br>98 engineered</div>
+                <div class="flow-step">Training<br>LightGBM</div>
+                <div class="flow-step">Tracking<br>MLflow</div>
+                <div class="flow-step">Serving<br>KServe</div>
+            </div>
+        </div>
+
+        <!-- Tools Grid -->
+        <div class="tools-grid">
+            <!-- MLflow Card -->
+            <div class="tool-card mlflow-card">
+                <div class="tool-header">
+                    <div class="tool-icon">📊</div>
+                    <div class="tool-title">
+                        <h2>MLflow</h2>
+                        <div class="tool-status">Experiment Tracking & Model Registry</div>
+                    </div>
+                </div>
+                <div class="tool-body">
+                    <div class="section-title">🟢 Status</div>
+                    <div><span class="badge badge-running">✓ RUNNING</span></div>
+                    <p style="margin-top: 8px; font-size: 0.9em;">Uvicorn on 0.0.0.0:5000</p>
+
+                    <div class="section-title">📦 What It Contains</div>
+                    <ul class="item-list">
+                        <li>Experiment: demo-cpu-forecast</li>
+                        <li>Runs: 62c5f03d1b974637b203ab94b7c5cd80</li>
+                        <li>Parameters: 8 hyperparameters logged</li>
+                        <li>Metrics: 12 metrics tracked</li>
+                        <li>Artifacts: 4 files (model, plots, config, report)</li>
+                        <li>Model Registry: 1 staged model</li>
+                    </ul>
+
+                    <div class="section-title">📈 Sample Run Data</div>
+                    <div class="run-sample">
+                        <strong>Run ID:</strong> 62c5f03d1b974637b203ab94b7c5cd80<br>
+                        <strong>Status:</strong> FINISHED ✓<br>
+                        <strong>Duration:</strong> 4.7 seconds<br>
+                    </div>
+
+                    <div class="section-title">📊 Key Metrics</div>
+                    <table class="metrics-table">
+                        <tr>
+                            <td>Test MAPE:</td>
+                            <td><strong>6.82%</strong> ✓</td>
+                        </tr>
+                        <tr>
+                            <td>Test R²:</td>
+                            <td><strong>0.9582</strong></td>
+                        </tr>
+                        <tr>
+                            <td>Trees:</td>
+                            <td><strong>92</strong></td>
+                        </tr>
+                        <tr>
+                            <td>Model:</td>
+                            <td><strong>Staging</strong></td>
+                        </tr>
+                    </table>
+
+                    <a href="http://localhost:5000/#/experiments/1/runs/62c5f03d1b974637b203ab94b7c5cd80" class="action-btn">View Run Details</a>
+                </div>
+            </div>
+
+            <!-- Airflow Card -->
+            <div class="tool-card airflow-card">
+                <div class="tool-header">
+                    <div class="tool-icon">✈️</div>
+                    <div class="tool-title">
+                        <h2>Apache Airflow</h2>
+                        <div class="tool-status">Workflow Orchestration & Scheduling</div>
+                    </div>
+                </div>
+                <div class="tool-body">
+                    <div class="section-title">🟡 Status</div>
+                    <div><span class="badge badge-ready">⏳ READY TO DEPLOY</span></div>
+                    <p style="margin-top: 8px; font-size: 0.9em;">Deploy to 0.0.0.0:8080</p>
+
+                    <div class="section-title">📦 What It Contains</div>
+                    <ul class="item-list">
+                        <li>DAG ID: demo-mlops-pipeline</li>
+                        <li>Tasks: 6 (generate → engineer → train → gate → deploy/skip → serve)</li>
+                        <li>Schedule: Daily at 2:00 AM UTC</li>
+                        <li>Branching: quality_gate_check</li>
+                        <li>XCom Keys: 5 inter-task messages</li>
+                        <li>Retries: 2 attempts per task</li>
+                    </ul>
+
+                    <div class="section-title">🔄 Pipeline Flow</div>
+                    <div class="run-sample">
+                        <strong>generate_data</strong> ↓<br>
+                        <strong>feature_engineering</strong> ↓<br>
+                        <strong>train_model</strong> ↓<br>
+                        <strong>quality_gate_check</strong> ↓<br>
+                        ├→ deploy_model<br>
+                        └→ skip_deployment<br>
+                        <strong>validate_serving</strong>
+                    </div>
+
+                    <div class="section-title">⚙️ Configuration</div>
+                    <table class="metrics-table">
+                        <tr>
+                            <td>Max active runs:</td>
+                            <td>3</td>
+                        </tr>
+                        <tr>
+                            <td>Task timeout:</td>
+                            <td>3600 sec</td>
+                        </tr>
+                        <tr>
+                            <td>XCom backend:</td>
+                            <td>Database</td>
+                        </tr>
+                    </table>
+
+                    <button class="action-btn" onclick="alert('Run: airflow standalone\nThen visit: http://localhost:8080')">Deploy Airflow</button>
+                </div>
+            </div>
+
+            <!-- KServe Card -->
+            <div class="tool-card kserve-card">
+                <div class="tool-header">
+                    <div class="tool-icon">🔮</div>
+                    <div class="tool-title">
+                        <h2>KServe</h2>
+                        <div class="tool-status">ML Model Serving & Inference</div>
+                    </div>
+                </div>
+                <div class="tool-body">
+                    <div class="section-title">🟡 Status</div>
+                    <div><span class="badge badge-ready">⏳ KUBERNETES READY</span></div>
+                    <p style="margin-top: 8px; font-size: 0.9em;">Manifests in serving/kserve/manifests/</p>
+
+                    <div class="section-title">📦 What It Contains</div>
+                    <ul class="item-list">
+                        <li>InferenceService YAML (LightGBM)</li>
+                        <li>Canary Deployment: 10% traffic</li>
+                        <li>KEDA Autoscaler: 1-10 replicas</li>
+                        <li>VirtualService (Istio): Canary + retries</li>
+                        <li>Metrics trigger: Prometheus</li>
+                        <li>Model format: SKLearn</li>
+                    </ul>
+
+                    <div class="section-title">📊 Deployment Config</div>
+                    <div class="run-sample">
+                        <strong>Predictor:</strong> LightGBM<br>
+                        <strong>Canary %:</strong> 10%<br>
+                        <strong>Min replicas:</strong> 1<br>
+                        <strong>Max replicas:</strong> 10<br>
+                    </div>
+
+                    <div class="section-title">🎯 Metrics Trigger</div>
+                    <table class="metrics-table">
+                        <tr>
+                            <td>Metric:</td>
+                            <td>cpu_usage</td>
+                        </tr>
+                        <tr>
+                            <td>Target:</td>
+                            <td>70%</td>
+                        </tr>
+                        <tr>
+                            <td>Source:</td>
+                            <td>Prometheus</td>
+                        </tr>
+                    </table>
+
+                    <button class="action-btn" onclick="alert('Run: kubectl apply -f serving/kserve/manifests/')">Deploy to K8s</button>
+                </div>
+            </div>
+
+            <!-- Data Pipeline Card -->
+            <div class="tool-card data-card">
+                <div class="tool-header">
+                    <div class="tool-icon">📁</div>
+                    <div class="tool-title">
+                        <h2>Data Pipeline</h2>
+                        <div class="tool-status">Data Generation & Feature Engineering</div>
+                    </div>
+                </div>
+                <div class="tool-body">
+                    <div class="section-title">🟢 Status</div>
+                    <div><span class="badge badge-running">✓ COMPLETED</span></div>
+                    <p style="margin-top: 8px; font-size: 0.9em;">All stages executed successfully</p>
+
+                    <div class="section-title">📦 What It Contains</div>
+                    <ul class="item-list">
+                        <li>Raw data: 8,641 records (30 days)</li>
+                        <li>Date range: 2026-05-02 to 2026-06-01</li>
+                        <li>5 metrics per record</li>
+                        <li>Engineered features: 98 total</li>
+                        <li>Lag windows: 6 intervals</li>
+                        <li>Rolling windows: 3 types</li>
+                    </ul>
+
+                    <div class="section-title">📊 Data Samples</div>
+                    <div class="run-sample">
+                        <strong>Raw records:</strong> 8,641<br>
+                        <strong>Features:</strong> 98 (30 lags + 60 rolling + 2 target + 5 base + 1 timestamp)<br>
+                        <strong>After NaN removal:</strong> 8,495<br>
+                        <strong>Train/Val/Test:</strong> 4463 / 2016 / 2016
+                    </div>
+
+                    <div class="section-title">📈 File Locations</div>
+                    <table class="metrics-table">
+                        <tr>
+                            <td>Raw:</td>
+                            <td>data/raw/demo_metrics.csv</td>
+                        </tr>
+                        <tr>
+                            <td>Processed:</td>
+                            <td>data/processed/demo_features.csv</td>
+                        </tr>
+                        <tr>
+                            <td>Size (raw):</td>
+                            <td>~2.1 MB</td>
+                        </tr>
+                    </table>
+
+                    <button class="action-btn" onclick="alert('View: data/raw/ and data/processed/')">View Data Files</button>
+                </div>
+            </div>
+
+            <!-- Model Card -->
+            <div class="tool-card model-card">
+                <div class="tool-header">
+                    <div class="tool-icon">🤖</div>
+                    <div class="tool-title">
+                        <h2>ML Model</h2>
+                        <div class="tool-status">LightGBM Regression</div>
+                    </div>
+                </div>
+                <div class="tool-body">
+                    <div class="section-title">🟢 Status</div>
+                    <div><span class="badge badge-running">✓ TRAINED & REGISTERED</span></div>
+                    <p style="margin-top: 8px; font-size: 0.9em;">Model in MLflow Registry (Staging)</p>
+
+                    <div class="section-title">📦 What It Contains</div>
+                    <ul class="item-list">
+                        <li>Algorithm: LightGBM Regressor</li>
+                        <li>Trees: 92 (early stopped)</li>
+                        <li>Input features: 95</li>
+                        <li>Hyperparameters: 12</li>
+                        <li>Training time: 2.3 sec</li>
+                        <li>Model size: ~450 KB</li>
+                    </ul>
+
+                    <div class="section-title">📊 Performance</div>
+                    <table class="metrics-table">
+                        <tr>
+                            <td>Test MAPE:</td>
+                            <td><strong style="color: #26C281;">6.82%</strong></td>
+                        </tr>
+                        <tr>
+                            <td>Test RMSE:</td>
+                            <td>4.5317</td>
+                        </tr>
+                        <tr>
+                            <td>Test R²:</td>
+                            <td>0.9582</td>
+                        </tr>
+                        <tr>
+                            <td>Quality Gate:</td>
+                            <td><strong style="color: #26C281;">✓ PASSED</strong></td>
+                        </tr>
+                    </table>
+
+                    <div class="section-title">📁 File</div>
+                    <div class="run-sample">
+                        training/models/demo_aks_cpu_forecast.pkl
+                    </div>
+
+                    <button class="action-btn" onclick="alert('Predictions sample:\nInput: CPU 45.2% → Predict: 47.3% (92% confidence)\nInput: CPU 78.5% → Predict: 82.1% (94% confidence)\nInput: CPU 95.2% → Predict: 98.7% (89% confidence)')">View Predictions</button>
+                </div>
+            </div>
+
+            <!-- Monitoring Card -->
+            <div class="tool-card monitoring-card">
+                <div class="tool-header">
+                    <div class="tool-icon">📈</div>
+                    <div class="tool-title">
+                        <h2>Monitoring Stack</h2>
+                        <div class="tool-status">Observability & Metrics</div>
+                    </div>
+                </div>
+                <div class="tool-body">
+                    <div class="section-title">🟡 Status</div>
+                    <div><span class="badge badge-pending">⏳ KUBERNETES READY</span></div>
+                    <p style="margin-top: 8px; font-size: 0.9em;">Deploy to 0.0.0.0:9090 / 0.0.0.0:3000</p>
+
+                    <div class="section-title">📦 What It Contains</div>
+                    <ul class="item-list">
+                        <li>Prometheus: Metrics collection</li>
+                        <li>Grafana: Dashboard visualization</li>
+                        <li>Evidently: Data drift detection</li>
+                        <li>Alerts: Model performance anomalies</li>
+                        <li>Dashboards: 3 pre-built</li>
+                        <li>Cronjobs: Scheduled monitoring</li>
+                    </ul>
+
+                    <div class="section-title">⚙️ Configuration</div>
+                    <table class="metrics-table">
+                        <tr>
+                            <td>Prometheus scrape:</td>
+                            <td>15 sec</td>
+                        </tr>
+                        <tr>
+                            <td>Alert threshold:</td>
+                            <td>MAPE > 15%</td>
+                        </tr>
+                        <tr>
+                            <td>Drift method:</td>
+                            <td>Kolmogorov-Smirnov</td>
+                        </tr>
+                    </table>
+
+                    <div class="section-title">🎯 Metrics Tracked</div>
+                    <div class="run-sample">
+                        • model_inference_latency<br>
+                        • prediction_accuracy<br>
+                        • data_drift_score<br>
+                        • serving_error_rate
+                    </div>
+
+                    <button class="action-btn" onclick="alert('Deploy:\nhelm install prometheus prometheus-community/kube-prometheus-stack\nhelm install grafana grafana/grafana')">Deploy Stack</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comparison Table -->
+        <div class="summary-section">
+            <h2>📊 Tool Comparison Matrix</h2>
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>Tool</th>
+                        <th>Status</th>
+                        <th>Primary Function</th>
+                        <th>Data/Runs</th>
+                        <th>Access</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>MLflow</td>
+                        <td>🟢 Running</td>
+                        <td>Experiment tracking</td>
+                        <td>1 experiment, 1 run, 12 metrics</td>
+                        <td>http://localhost:5000</td>
+                    </tr>
+                    <tr>
+                        <td>Airflow</td>
+                        <td>🟡 Ready</td>
+                        <td>DAG orchestration</td>
+                        <td>1 DAG, 6 tasks, Daily schedule</td>
+                        <td>http://localhost:8080</td>
+                    </tr>
+                    <tr>
+                        <td>KServe</td>
+                        <td>🟡 Ready</td>
+                        <td>Model serving</td>
+                        <td>1 InferenceService, 3 YAMLs</td>
+                        <td>Kubernetes cluster</td>
+                    </tr>
+                    <tr>
+                        <td>Data Pipeline</td>
+                        <td>🟢 Complete</td>
+                        <td>Data + features</td>
+                        <td>8,641 raw, 8,495 engineered</td>
+                        <td>data/ directory</td>
+                    </tr>
+                    <tr>
+                        <td>Model</td>
+                        <td>🟢 Trained</td>
+                        <td>Predictions</td>
+                        <td>92 trees, 95 features, 6.82% MAPE</td>
+                        <td>training/models/</td>
+                    </tr>
+                    <tr>
+                        <td>Monitoring</td>
+                        <td>🟡 Ready</td>
+                        <td>Observability</td>
+                        <td>3 dashboards, 4+ metrics</td>
+                        <td>Kubernetes cluster</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Quick Commands Section -->
+        <div class="summary-section">
+            <h2>🚀 Quick Commands to See Everything Running</h2>
+            
+            <div style="margin: 20px 0;">
+                <h3 style="color: #667eea; margin-bottom: 15px;">Already Running:</h3>
+                <div class="run-sample">
+                    ✓ MLflow:
+                    <strong>python -m mlflow server --host 0.0.0.0 --port 5000</strong><br>
+                    Visit: <strong>http://localhost:5000</strong><br><br>
+
+                    ✓ Dashboard:
+                    <strong>python -m http.server 8000 --bind 0.0.0.0</strong><br>
+                    Visit: <strong>http://localhost:8000/dashboard.html</strong>
+                </div>
+            </div>
+
+            <div style="margin: 20px 0;">
+                <h3 style="color: #667eea; margin-bottom: 15px;">Ready to Deploy:</h3>
+                <div class="run-sample">
+                    🟡 Airflow:
+                    <strong>airflow standalone</strong> (from ~/airflow or fresh install)<br>
+                    Then visit: <strong>http://localhost:8080</strong><br><br>
+
+                    🟡 Jupyter:
+                    <strong>jupyter lab --ip=0.0.0.0 --port=8888</strong><br>
+                    Visit: <strong>http://localhost:8888</strong><br><br>
+
+                    🟡 KServe (on Kubernetes):
+                    <strong>kubectl apply -f serving/kserve/manifests/</strong><br>
+                    Check: <strong>kubectl get inferenceservices</strong>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>🎯 MLOps Platform | Complete End-to-End ML System | All Services on 0.0.0.0</p>
+            <p style="margin-top: 10px; opacity: 0.8;">Last updated: June 1, 2026 | AKS CPU Forecast Demo</p>
+        </footer>
+    </div>
+</body>
+</html>

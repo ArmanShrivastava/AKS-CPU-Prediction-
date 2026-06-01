@@ -1,0 +1,54 @@
+# kube-prometheus-stack installs:
+# - Prometheus (metrics collection)
+# - Grafana (visualization)
+# - AlertManager (alert routing)
+# - Node Exporter (host metrics)
+# - kube-state-metrics (Kubernetes object metrics)
+
+grafana:
+  adminUser: admin
+  adminPassword: GrafanaAdmin2024!
+  persistence:
+    enabled: true
+    size: 5Gi
+    storageClassName: managed-premium
+  grafana.ini:
+    server:
+      root_url: http://localhost:3000
+  service:
+    type: ClusterIP
+
+prometheus:
+  prometheusSpec:
+    # Keep 30 days of metrics
+    retention: 30d
+    retentionSize: "20GB"
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: managed-premium
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 30Gi
+    # Scrape interval: how often Prometheus collects metrics
+    scrapeInterval: 30s
+    # Allow scraping from all namespaces
+    serviceMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorSelector: {}
+    serviceMonitorNamespaceSelector: {}
+    podMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelector: {}
+    podMonitorNamespaceSelector: {}
+
+alertmanager:
+  alertmanagerSpec:
+    retention: 120h
+
+# Node exporter: collects host-level metrics from AKS nodes
+nodeExporter:
+  enabled: true
+
+# kube-state-metrics: collects Kubernetes object metrics
+kube-state-metrics:
+  enabled: true

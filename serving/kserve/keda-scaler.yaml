@@ -1,0 +1,65 @@
+# TriggerAuthentication: tells KEDA how to authenticate with Azure Service Bus
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: keda-azure-servicebus-auth
+  namespace: serving
+spec:
+  secretTargetRef:
+    # KEDA reads the connection string from this Kubernetes secret
+    - parameter: connection
+      name: keda-servicebus-secret
+      key: connection-string
+---
+# ScaledObject: tells KEDA what to scale and based on what metric
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: sms-cpu-forecast-scaler
+  namespace: serving
+spec:
+  # What deployment to scale
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    # This is the deployment created by KServe for the predictor
+    name: sms-cpu-forecast-predictor-default
+
+  # Scale down to 1 when idle (never scale to 0 for a critical prediction service)
+  minReplicaCount: 1
+  # Maximum replicas — set based on your AKS node pool capacity
+  maxReplicaCount: 10
+
+  # How often KEDA checks the metrics (seconds)
+  pollingInterval: 30
+
+  # After scale-out: wait this many seconds before scaling down
+  # Prevents flapping: scale-up then immediately scale-down
+  cooldownPeriod: 300  # 5 minutes
+
+  triggers:
+    # ── Trigger 1: Azure Service Bus queue depth ────────────────────────────
+    # Scale up when the inference request queue grows
+    # This means: "more requests waiting → add more prediction pods"
+    - type: azure-service-bus
+      metadata:
+        # Name of the Service Bus queue receiving prediction requests
+        queueName: sms-inference-requests
+        namespace: sms-nonprod-ukwt-sbn
+        # Scale up when there are more than 10 messages waiting
+        messageCount: "10"
+      authenticationRef:
+        name: keda-azure-servicebus-auth
+
+    # ── Trigger 2: Custom Prometheus metric ─────────────────────────────────
+    # Scale up when our model PREDICTS high CPU in the next 15 minutes
+    # This is predictive scaling — acting before load hits
+    # The prediction service writes this metric to Prometheus
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+        metricName: sms_predicted_cpu_saturation_next_15m
+        # Scale up when predicted CPU > 75%
+        threshold: "75"
+        # PromQL query: average predicted CPU across all resources
+        query: avg(sms_predicted_cpu_saturation_next_15m)

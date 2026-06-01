@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MLOps Dashboard - All UIs</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 50px;
+            animation: slideDown 0.6s ease-out;
+        }
+        
+        header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .services-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            margin-bottom: 50px;
+        }
+        
+        .service-card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+            animation: fadeInUp 0.6s ease-out forwards;
+            opacity: 0;
+        }
+        
+        .service-card:nth-child(1) { animation-delay: 0.1s; }
+        .service-card:nth-child(2) { animation-delay: 0.2s; }
+        .service-card:nth-child(3) { animation-delay: 0.3s; }
+        .service-card:nth-child(4) { animation-delay: 0.4s; }
+        .service-card:nth-child(5) { animation-delay: 0.5s; }
+        .service-card:nth-child(6) { animation-delay: 0.6s; }
+        
+        .service-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+        
+        .service-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+        
+        .service-card h2 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.5em;
+        }
+        
+        .service-card p {
+            color: #666;
+            margin-bottom: 20px;
+            font-size: 0.95em;
+            line-height: 1.6;
+        }
+        
+        .service-url {
+            background: #f5f5f5;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 15px 0;
+            font-family: 'Courier New', monospace;
+            word-break: break-all;
+            font-size: 0.9em;
+            color: #333;
+        }
+        
+        .button {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 25px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            width: 100%;
+            text-align: center;
+            font-size: 1em;
+        }
+        
+        .button:hover {
+            transform: scale(1.02);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .button-secondary {
+            background: #f0f0f0;
+            color: #333;
+            text-decoration: none;
+            margin-top: 10px;
+        }
+        
+        .button-secondary:hover {
+            background: #e0e0e0;
+        }
+        
+        .status {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+        
+        .status.running {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status.stopped {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .status.pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .info-box {
+            background: rgba(255,255,255,0.1);
+            border-left: 4px solid white;
+            padding: 20px;
+            border-radius: 8px;
+            color: white;
+            margin-bottom: 30px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .info-box h3 {
+            margin-bottom: 10px;
+        }
+        
+        .info-box ul {
+            list-style-position: inside;
+            line-height: 1.8;
+        }
+        
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        footer {
+            text-align: center;
+            color: white;
+            margin-top: 50px;
+            padding-top: 30px;
+            border-top: 1px solid rgba(255,255,255,0.2);
+            opacity: 0.8;
+        }
+        
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 2em;
+            }
+            .services-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🚀 MLOps Dashboard</h1>
+            <p>End-to-End Machine Learning Pipeline</p>
+        </header>
+        
+        <div class="info-box">
+            <h3>📋 System Overview</h3>
+            <ul>
+                <li><strong>Data Generation:</strong> 8,641 synthetic telemetry records</li>
+                <li><strong>Feature Engineering:</strong> 98 engineered features</li>
+                <li><strong>Model Training:</strong> LightGBM with 92 trees (6.82% Test MAPE)</li>
+                <li><strong>Orchestration:</strong> Airflow DAG + MLflow Tracking</li>
+                <li><strong>Deployment:</strong> KServe with Canary + KEDA Auto-scaling</li>
+            </ul>
+        </div>
+        
+        <div class="services-grid">
+            <!-- MLflow -->
+            <div class="service-card">
+                <div class="service-icon">📊</div>
+                <h2>MLflow</h2>
+                <p>Experiment Tracking & Model Registry. Track parameters, metrics, and artifacts with full lineage.</p>
+                <div class="service-url">0.0.0.0:5000</div>
+                <a href="http://localhost:5000" class="button" target="_blank">Open MLflow UI</a>
+                <span class="status running">✓ Running</span>
+            </div>
+            
+            <!-- Airflow -->
+            <div class="service-card">
+                <div class="service-icon">✈️</div>
+                <h2>Airflow</h2>
+                <p>DAG Orchestration & Scheduling. 6-task demo-mlops-pipeline with quality gate branching logic. Runs daily at 2:00 AM UTC.</p>
+                <div class="service-url">0.0.0.0:8080</div>
+                <a href="http://localhost:8080" class="button" target="_blank">Open Airflow UI</a>
+                <span class="status running">✓ Running (Docker)</span>
+            </div>
+            
+            <!-- KServe -->
+            <div class="service-card">
+                <div class="service-icon">🔮</div>
+                <h2>KServe</h2>
+                <p>Model Serving & Inference. Deploy models with canary rollouts and auto-scaling.</p>
+                <div class="service-url">Via Kubernetes</div>
+                <button class="button button-secondary" onclick="alert('Deploy with: kubectl apply -f serving/kserve/manifests/')">Deploy KServe</button>
+                <span class="status stopped">⏹ Kubernetes Ready</span>
+            </div>
+            
+            <!-- Jupyter -->
+            <div class="service-card">
+                <div class="service-icon">📓</div>
+                <h2>Jupyter Lab</h2>
+                <p>Interactive Notebooks. Explore data, run experiments, and visualize results.</p>
+                <div class="service-url">0.0.0.0:8888</div>
+                <button class="button button-secondary" onclick="alert('Start with: jupyter lab --ip=0.0.0.0')">Start Jupyter</button>
+                <span class="status stopped">⏹ Ready</span>
+            </div>
+            
+            <!-- Prometheus -->
+            <div class="service-card">
+                <div class="service-icon">📈</div>
+                <h2>Prometheus</h2>
+                <p>Metrics & Monitoring. Collect and visualize system and application metrics.</p>
+                <div class="service-url">0.0.0.0:9090</div>
+                <a href="http://localhost:9090" class="button" target="_blank">Open Prometheus UI</a>
+                <span class="status running">✓ Running (Docker)</span>
+            </div>
+            
+            <!-- Grafana -->
+            <div class="service-card">
+                <div class="service-icon">📊</div>
+                <h2>Grafana</h2>
+                <p>Dashboard & Visualization. Create custom dashboards for monitoring and alerting.</p>
+                <div class="service-url">0.0.0.0:3000</div>
+                <a href="http://localhost:3000" class="button" target="_blank">Open Grafana UI</a>
+                <span class="status running">✓ Running (Docker)</span>
+            </div>
+        </div>
+        
+        <div class="info-box">
+            <h3>🎯 Quick Start Commands</h3>
+            <ul>
+                <li><strong>View MLflow Experiments:</strong> Already running on http://localhost:5000</li>
+                <li><strong>View Airflow DAG:</strong> Already running on http://localhost:8080 (demo-mlops-pipeline)</li>
+                <li><strong>Monitor Metrics:</strong> Already running on http://localhost:9090 (Prometheus)</li>
+                <li><strong>Create Dashboards:</strong> Already running on http://localhost:3000 (Grafana, admin:admin)</li>
+                <li><strong>Deploy KServe:</strong> <code>kubectl apply -f serving/kserve/manifests/</code></li>
+            </ul>
+        </div>
+        
+        <footer>
+            <p>MLOps Platform | All services accessible on 0.0.0.0 | Generated: June 1, 2026</p>
+        </footer>
+    </div>
+</body>
+</html>

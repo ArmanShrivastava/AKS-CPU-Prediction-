@@ -1,0 +1,91 @@
+2026-06-01 10:17:25,196 [INFO] __main__: 
+
+2026-06-01 10:17:25,214 [INFO] __main__: 
+2026-06-01 10:17:25,216 [INFO] __main__: STAGE 1: GENERATE SAMPLE DATA
+2026-06-01 10:17:26,702 [INFO] gen_data: Generating 30 days of synthetic telemetry...
+2026-06-01 10:17:26,862 [INFO] gen_data:   Date range: 2026-05-02T10:17:26.702973 to 2026-06-01T10:17:26.702973
+2026-06-01 10:17:26,862 [INFO] gen_data:   Columns: timestamp, aks_cpu_percent, servicebus_queue_depth, vm_memory_percent, error_rate_percent, request_count_per_min
+2026-06-01 10:17:26,870 [INFO] __main__: STAGE 2: FEATURE ENGINEERING
+2026-06-01 10:17:26,878 [INFO] feat_eng: Creating features from raw telemetry...
+2026-06-01 10:17:26,967 [INFO] feat_eng: Loaded 8641 raw records
+2026-06-01 10:17:27,867 [INFO] feat_eng:   Total features: 98
+2026-06-01 10:17:27,867 [INFO] feat_eng:   Sample columns: timestamp, aks_cpu_percent, servicebus_queue_depth, vm_memory_percent, error_rate_percent, request_count_per_min, aks_cpu_percent_lag1, aks_cpu_percent_lag3, aks_cpu_percent_lag6, aks_cpu_percent_lag12
+2026-06-01 10:17:27,875 [INFO] __main__: STAGE 3: MODEL TRAINING WITH MLFLOW
+2026-06-01 10:17:47,629 [WARNING] urllib3.connectionpool: Retrying (Retry(total=6, connect=6, read=7, redirect=7, status=7)) after connection broken by 'NewConnectionError("HTTPConnection(host='localhost', port=5000): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")': /api/2.0/mlflow/experiments/get-by-name?experiment_name=demo-cpu-forecast
+2026-06-01 10:17:55,720 [WARNING] urllib3.connectionpool: Retrying (Retry(total=5, connect=5, read=7, redirect=7, status=7)) after connection broken by 'NewConnectionError("HTTPConnection(host='localhost', port=5000): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")': /api/2.0/mlflow/experiments/get-by-name?experiment_name=demo-cpu-forecast
+2026-06-01 10:18:07,854 [WARNING] urllib3.connectionpool: Retrying (Retry(total=4, connect=4, read=7, redirect=7, status=7)) after connection broken by 'NewConnectionError("HTTPConnection(host='localhost', port=5000): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")': /api/2.0/mlflow/experiments/get-by-name?experiment_name=demo-cpu-forecast
+2026-06-01 10:18:28,707 [WARNING] urllib3.connectionpool: Retrying (Retry(total=3, connect=3, read=7, redirect=7, status=7)) after connection broken by 'NewConnectionError("HTTPConnection(host='localhost', port=5000): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")': /api/2.0/mlflow/experiments/get-by-name?experiment_name=demo-cpu-forecast
+2026-06-01 10:19:05,543 [WARNING] urllib3.connectionpool: Retrying (Retry(total=2, connect=2, read=7, redirect=7, status=7)) after connection broken by 'NewConnectionError("HTTPConnection(host='localhost', port=5000): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")': /api/2.0/mlflow/experiments/get-by-name?experiment_name=demo-cpu-forecast
+2026-06-01 10:20:14,620 [WARNING] urllib3.connectionpool: Retrying (Retry(total=1, connect=1, read=7, redirect=7, status=7)) after connection broken by 'NewConnectionError("HTTPConnection(host='localhost', port=5000): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")': /api/2.0/mlflow/experiments/get-by-name?experiment_name=demo-cpu-forecast
+2026-06-01 10:22:24,489 [INFO] __main__: 
+
+2026-06-01 10:22:24,505 [INFO] __main__: 
+2026-06-01 10:22:24,506 [INFO] __main__: STAGE 1: GENERATE SAMPLE DATA
+2026-06-01 10:22:25,787 [INFO] gen_data: Generating 30 days of synthetic telemetry...
+2026-06-01 10:22:26,115 [INFO] gen_data:   Date range: 2026-05-02T10:22:25.789057 to 2026-06-01T10:22:25.789057
+2026-06-01 10:22:26,116 [INFO] gen_data:   Columns: timestamp, aks_cpu_percent, servicebus_queue_depth, vm_memory_percent, error_rate_percent, request_count_per_min
+2026-06-01 10:22:26,127 [INFO] __main__: STAGE 2: FEATURE ENGINEERING
+2026-06-01 10:22:26,135 [INFO] feat_eng: Creating features from raw telemetry...
+2026-06-01 10:22:26,292 [INFO] feat_eng: Loaded 8641 raw records
+2026-06-01 10:22:28,794 [INFO] feat_eng:   Total features: 98
+2026-06-01 10:22:28,794 [INFO] feat_eng:   Sample columns: timestamp, aks_cpu_percent, servicebus_queue_depth, vm_memory_percent, error_rate_percent, request_count_per_min, aks_cpu_percent_lag1, aks_cpu_percent_lag3, aks_cpu_percent_lag6, aks_cpu_percent_lag12
+2026-06-01 10:22:28,802 [INFO] __main__: STAGE 3: MODEL TRAINING WITH MLFLOW
+2026-06-01 10:22:42,643 [INFO] trainer: Starting training with MLflow logging...
+2026-06-01 10:22:42,646 [INFO] trainer: Loading features from data\processed\demo_features.csv...
+2026-06-01 10:22:43,104 [INFO] trainer:   Train: 4463 (52.5%)
+2026-06-01 10:22:43,104 [INFO] trainer:   Val:   2016 (23.7%)
+2026-06-01 10:22:43,105 [INFO] trainer:   Test:  2016 (23.7%)
+2026-06-01 10:22:43,123 [INFO] trainer:   Target: target_aks_cpu_ahead
+2026-06-01 10:22:45,025 [INFO] trainer: MLflow run started: 62c5f03d1b974637b203ab94b7c5cd80
+2026-06-01 10:22:45,115 [INFO] trainer: Training LightGBM model...
+2026-06-01 10:22:46,277 [INFO] trainer: Train metrics:
+2026-06-01 10:22:46,279 [INFO] trainer:   MAE:  2.7265
+2026-06-01 10:22:46,281 [INFO] trainer:   MAPE: 0.0583 (5.83%)
+2026-06-01 10:22:46,282 [INFO] trainer:   RMSE: 3.6103
+2026-06-01 10:22:46,282 [INFO] trainer:   R²:   0.9731
+2026-06-01 10:22:46,289 [INFO] trainer: Validation metrics:
+2026-06-01 10:22:46,289 [INFO] trainer:   MAE:  3.3049
+2026-06-01 10:22:46,290 [INFO] trainer:   MAPE: 0.0711 (7.11%)
+2026-06-01 10:22:46,290 [INFO] trainer:   RMSE: 4.8357
+2026-06-01 10:22:46,290 [INFO] trainer:   R²:   0.9515
+2026-06-01 10:22:46,302 [INFO] trainer: Test metrics:
+2026-06-01 10:22:46,303 [INFO] trainer:   MAE:  3.3069
+2026-06-01 10:22:46,304 [INFO] trainer:   MAPE: 0.0682 (6.82%)
+2026-06-01 10:22:46,304 [INFO] trainer:   RMSE: 4.5317
+2026-06-01 10:22:46,304 [INFO] trainer:   R²:   0.9582
+2026-06-01 10:22:49,665 [WARNING] trainer: Model registration issue: Not a proper runs:/ URI: runs:62c5f03d1b974637b203ab94b7c5cd80/models/demo_aks_cpu_forecast.pkl. Runs URIs must be of the form 'runs:/<run_id>/run-relative/path/to/artifact'
+2026-06-01 10:22:49,666 [INFO] trainer: 
+======================================================================
+2026-06-01 10:22:49,668 [INFO] trainer: TRAINING SUMMARY
+2026-06-01 10:22:49,668 [INFO] trainer: ======================================================================
+2026-06-01 10:22:49,668 [INFO] trainer: Run ID:           62c5f03d1b974637b203ab94b7c5cd80
+2026-06-01 10:22:49,668 [INFO] trainer: Model name:       demo-aks-cpu-forecast
+2026-06-01 10:22:49,671 [INFO] trainer: Test MAPE:        6.82%
+2026-06-01 10:22:49,671 [INFO] trainer: MLflow URI:       http://localhost:5000
+2026-06-01 10:22:49,672 [INFO] trainer: Model path:       training\models\demo_aks_cpu_forecast.pkl
+2026-06-01 10:22:49,672 [INFO] trainer: ======================================================================
+
+2026-06-01 10:22:49,775 [INFO] __main__: STAGE 4: QUALITY GATE CHECK
+2026-06-01 10:22:49,785 [INFO] __main__: STAGE 5: GENERATE KSERVE DEPLOYMENT
+2026-06-01 10:22:49,854 [INFO] __main__: STAGE 6: MODEL SERVING DEMONSTRATION
+2026-06-01 10:22:49,905 [INFO] serving: Loading model from training\models\demo_aks_cpu_forecast.pkl...
+2026-06-01 10:22:49,926 [INFO] serving: ======================================================================
+2026-06-01 10:22:49,927 [INFO] serving: MODEL SERVING DEMONSTRATION
+2026-06-01 10:22:49,927 [INFO] serving: ======================================================================
+2026-06-01 10:22:49,927 [INFO] serving: 
+[SCENARIO 1] Normal Business Hours
+2026-06-01 10:22:49,928 [INFO] serving: ----------------------------------------------------------------------
+2026-06-01 10:22:49,928 [INFO] serving: Input features:
+2026-06-01 10:22:49,928 [INFO] serving:   aks_cpu_percent: 45.2
+2026-06-01 10:22:49,929 [INFO] serving:   aks_cpu_percent_lag1: 44.8
+2026-06-01 10:22:49,929 [INFO] serving:   aks_cpu_percent_lag3: 43.5
+2026-06-01 10:22:49,929 [INFO] serving:   servicebus_queue_depth: 342
+2026-06-01 10:22:49,929 [INFO] serving:   servicebus_queue_depth_lag1: 338
+2026-06-01 10:22:49,930 [ERROR] serving: Prediction failed: The number of features in data (9) is not the same as it was in training data (95).
+You can set ``predict_disable_shape_check=true`` to discard this error, but please be aware what you are doing.
+2026-06-01 10:22:49,930 [INFO] serving: 
+Prediction:
+2026-06-01 10:22:49,934 [INFO] __main__: 
+
+2026-06-01 10:22:50,749 [INFO] __main__: 
+2026-06-01 10:22:50,752 [INFO] __main__: Metadata saved: C:\Users\ArmanShrivastava\Desktop\MLOps\MachineLearning\demo\run_metadata\run_20260601_102250.json
