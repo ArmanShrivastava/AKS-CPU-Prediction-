@@ -3,7 +3,7 @@ registry: ../../data/feast_registry/registry.db
 provider: local
 online_store:
     type: redis
-    connection_string: "metacode-nonprod.redis.cache.windows.net:6380,password=REDACTED,ssl=True"
+    connection_string: "YOUR_REDIS_HOST:6380,password=YOUR_REDIS_PASSWORD,ssl=True"
 offline_store:
     type: file
 entity_key_serialization_version: 3

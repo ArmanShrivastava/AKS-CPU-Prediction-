@@ -74,7 +74,7 @@ stages:
           # ── Step 5: Configure DVC Remote ────────────────────────────
           - script: |
                  dvc remote modify --local azblob connection_string \
-                 "DefaultEndpointsProtocol=https;AccountName=machinelearningartifacts;AccountKey=REDACTED;EndpointSuffix=core.windows.net"
+                 "$(AZURE_STORAGE_CONNECTION_STRING)"
             displayName: "Configure DVC remote credentials"
 
           # ── Step 6: Pull Existing DVC Data ──────────────────────────
@@ -121,8 +121,6 @@ stages:
                 --run-time "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" \
                 --output report.html
             displayName: "Generate HTML report"
-            env:
-              PYTHONPATH: .
  
           # ── Step 11: Publish Report Artifact ───────────────────────
           - task: PublishBuildArtifacts@1

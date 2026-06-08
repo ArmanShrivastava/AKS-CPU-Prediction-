@@ -20,7 +20,7 @@ extraEnvVars:
     valueFrom:
       secretKeyRef:
         name: mlflow-azure-secret
-        key: DefaultEndpointsProtocol=https;AccountName=machinelearningartifacts;AccountKey=REDACTED;EndpointSuffix=core.windows.net
+        key: connection_string
 
   # PostgreSQL password from Kubernetes secret
   - name: POSTGRES_PASSWORD
